@@ -332,10 +332,10 @@ pub fn test_gemini_api(api_key: &str, model: &str) -> GeminiTestResult {
     match call_gemini_generate(
         &clean_key,
         &clean_model,
-        "Reply with exactly: OK",
-        "Health check",
+        "Reply with exactly the word: OK",
+        "ping",
         0.0,
-        16,
+        512,
     ) {
         Ok(reply) => GeminiTestResult {
             ok: true,
