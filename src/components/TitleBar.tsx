@@ -50,7 +50,7 @@ export const TitleBar: React.FC = () => {
         </div>
         <span className="text-xs font-bold text-slate-200 tracking-wide">VoxaLocal</span>
         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-400 border border-white/[0.06]">
-          v1.0.2
+          v1.0.3
         </span>
         <span className="hidden sm:inline text-[10px] text-slate-500 font-medium">
           {language === 'fa' ? '• استودیوی بازشناسی گفتار آفلاین' : '• Offline Speech Studio'}

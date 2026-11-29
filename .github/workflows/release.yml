@@ -65,7 +65,8 @@ jobs:
           if ($actual -ne $expected) { throw "SHA256 mismatch: $actual != $expected" }
           New-Item -ItemType Directory -Force -Path "src-tauri/models/wakeword" | Out-Null
           tar -xjf $tmp --strip-components=1 -C "src-tauri/models/wakeword"
-          Set-Content -Path "src-tauri/models/wakeword/keywords.txt" -Value "▁HE Y ▁ VO X A @hey_voxa`n▁HE Y VO X A @hey_voxa`n▁HE Y ▁ VO K S A @hey_voxa`n▁HE Y VO K S A @hey_voxa`n▁HE Y ▁VA X A @hey_voxa`n▁HE Y ▁VA K S A @hey_voxa`n▁HE Y ▁W O X A @hey_voxa`n▁HE Y ▁W O K S A @hey_voxa`n▁HE Y ▁WA K S A @hey_voxa`n▁HE Y ▁BO X A @hey_voxa`n▁HE Y ▁F O X A @hey_voxa`n▁E Y ▁ VO X A @hey_voxa`n▁E Y ▁ VO K S A @hey_voxa`n" -NoNewline -Encoding utf8
+          $kw = "▁HE Y ▁ VO X A @hey_voxa`n▁HE Y VO X A @hey_voxa`n▁HE Y ▁ VO K S A @hey_voxa`n▁HE Y VO K S A @hey_voxa`n▁HE Y ▁VA X A @hey_voxa`n▁HE Y ▁VA K S A @hey_voxa`n▁HE Y ▁W O X A @hey_voxa`n▁HE Y ▁W O K S A @hey_voxa`n▁HE Y ▁WA K S A @hey_voxa`n▁HE Y ▁BO X A @hey_voxa`n▁HE Y ▁F O X A @hey_voxa`n▁E Y ▁ VO X A @hey_voxa`n▁E Y ▁ VO K S A @hey_voxa`n"
+          [System.IO.File]::WriteAllText((Join-Path (Resolve-Path "src-tauri/models/wakeword") "keywords.txt"), $kw, [System.Text.UTF8Encoding]::new($false))
           Get-Item "src-tauri/models/wakeword/encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx","src-tauri/models/wakeword/decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx","src-tauri/models/wakeword/joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx","src-tauri/models/wakeword/tokens.txt","src-tauri/models/wakeword/keywords.txt" | ForEach-Object { if ($_.Length -eq 0) { throw "Empty wakeword file: $($_.FullName)" } }
 
       - name: Download & verify offline wake-word KWS model (Unix)
@@ -112,6 +113,8 @@ jobs:
             
             ### 🚀 Highlights
             - **100% Offline & Private**: Zero network access, zero cloud telemetry, complete on-device privacy.
+            - **Opt-In Offline Voice Activation (`Hey Voxa`)**: Hands-free launch of Quick Dictation via Sherpa-ONNX CPU keyword spotting (`wake_only` mode).
+            - **Universal CPU Compatibility**: Built for standard x86-64 / ARM64 with dynamic runtime SIMD dispatch (fixes `STATUS_ILLEGAL_INSTRUCTION` crashes on non-AVX-512 CPUs).
             - **Global Push-to-Talk / Toggle Dictation**: Trigger with `Ctrl + Shift + B` from any desktop app.
             - **Native TinyASR int4 SIMD**: Zipformer2 streaming transducer with full-context re-decoding.
             - **Silero VAD v5**: Fast, accurate speech/silence detection.
