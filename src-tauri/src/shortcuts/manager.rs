@@ -10,6 +10,7 @@ use crate::commands::voice_activation_commands::is_voice_activation_paused_for_r
 use crate::overlay::manager::OverlayManager;
 use crate::shortcuts::state_machine::{PttMode, PttState, PttStateMachine};
 use crate::system::foreground_window::capture_foreground_window;
+use crate::system::gemini::{ExecutionMode, GeminiState};
 use crate::wake_word::WakeWordService;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -202,28 +203,49 @@ impl ShortcutManager {
             wake_word.pause();
         }
 
-        // 2. Ensure models are loaded
-        let models = match asr_engine.ensure_models_loaded() {
-            Ok(m) => m,
-            Err(e) => {
-                log::error!("Cannot start Quick Dictation: models not loaded: {e}");
-                let _ = app.emit("quick-dictation://error", format!("MODEL_ERROR: {e}"));
+        // 2. Capture active foreground window BEFORE overlay opens
+        let is_online = app
+            .try_state::<Arc<GeminiState>>()
+            .map(|g| g.execution_mode() == ExecutionMode::Online)
+            .unwrap_or(false);
+
+        let session_result = if is_online {
+            let snapshot = app.state::<Arc<GeminiState>>().settings_snapshot();
+            if snapshot.api_key.trim().is_empty() {
+                let _ = app.emit(
+                    "quick-dictation://error",
+                    "GEMINI_KEY_REQUIRED: Add and save a Gemini API key in AI Connection settings."
+                        .to_string(),
+                );
                 self.state_machine.write().on_error();
                 self.resume_wake_word_if_idle(app);
                 return;
             }
+            capture_foreground_window();
+            asr_engine.start_online_recording(
+                app.clone(),
+                SessionOrigin::QuickDictation,
+                snapshot.api_key,
+                snapshot.model,
+                None,
+            )
+        } else {
+            let models = match asr_engine.ensure_models_loaded() {
+                Ok(m) => m,
+                Err(e) => {
+                    log::error!("Cannot start Quick Dictation: models not loaded: {e}");
+                    let _ = app.emit("quick-dictation://error", format!("MODEL_ERROR: {e}"));
+                    self.state_machine.write().on_error();
+                    self.resume_wake_word_if_idle(app);
+                    return;
+                }
+            };
+            capture_foreground_window();
+            asr_engine.start_recording(app.clone(), models, SessionOrigin::QuickDictation, None)
         };
 
-        // 3. Capture active foreground window BEFORE overlay opens
-        capture_foreground_window();
-
-        // 4. Start recognition session with QuickDictation origin
-        let session_id = match asr_engine.start_recording(
-            app.clone(),
-            models,
-            SessionOrigin::QuickDictation,
-            None,
-        ) {
+        // 3. Start recognition session with QuickDictation origin
+        let session_id = match session_result {
             Ok(sid) => sid,
             Err(e) => {
                 log::error!("Failed to start ASR session: {e}");
@@ -278,8 +300,9 @@ impl ShortcutManager {
         log::info!("Stopping Quick Dictation session...");
         let asr_engine = app.state::<Arc<AsrEngine>>();
         let audio_capture = app.state::<Arc<AudioCapture>>();
+        let is_online = asr_engine.is_active_session_online();
 
-        // Stop capture, flush resampler, finalize TinyASR session
+        // Stop capture, flush resampler, finalize ASR session
         audio_capture.stop_capture();
         let _ = asr_engine.stop_recording(SessionOrigin::QuickDictation);
 
@@ -289,7 +312,9 @@ impl ShortcutManager {
         // Voice Activation intentionally remains paused while PttState::Result is active.
         OverlayManager::center_on_active_monitor(app);
         let _ = OverlayManager::show(app, false);
-        let _ = app.emit("quick-dictation://finalized", ());
+        if !is_online {
+            let _ = app.emit("quick-dictation://finalized", ());
+        }
     }
 
     pub fn dismiss_overlay(&self, app: &AppHandle) {

@@ -283,6 +283,8 @@ pub fn run() {
             get_execution_mode,
             set_execution_mode,
             enhance_transcript_with_gemini,
+            transcribe_pcm_with_gemini,
+            start_file_transcription_online,
         ])
         .build(tauri::generate_context!())
         .expect("error while building VoxLocal application")

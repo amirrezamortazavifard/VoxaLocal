@@ -3,6 +3,7 @@ use crate::audio::AudioCapture;
 use crate::commands::voice_activation_commands::is_voice_activation_paused_for_recording;
 use crate::shortcuts::manager::ShortcutManager;
 use crate::storage::SettingsRepository;
+use crate::system::gemini::{ExecutionMode, GeminiState};
 use crate::wake_word::WakeWordService;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -35,17 +36,32 @@ pub fn start_recording(
     audio_capture: State<'_, Arc<AudioCapture>>,
     wake_word: State<'_, Arc<WakeWordService>>,
     shortcut_mgr: State<'_, Arc<ShortcutManager>>,
+    gemini: State<'_, Arc<GeminiState>>,
 ) -> Result<String, String> {
-    let models = asr_engine.ensure_models_loaded()?;
-    // Release standby wake-word stream strictly before opening active capture.
-    wake_word.pause();
+    let is_online = gemini.execution_mode() == ExecutionMode::Online;
 
-    let session_id = match asr_engine.start_recording(
-        app.clone(),
-        models,
-        SessionOrigin::Studio,
-        client_session_id,
-    ) {
+    let session_result = if is_online {
+        let snapshot = gemini.settings_snapshot();
+        if snapshot.api_key.trim().is_empty() {
+            return Err("GEMINI_KEY_REQUIRED: Add and save a Gemini API key first.".to_string());
+        }
+        // Release standby wake-word stream strictly before opening active capture.
+        wake_word.pause();
+        asr_engine.start_online_recording(
+            app.clone(),
+            SessionOrigin::Studio,
+            snapshot.api_key,
+            snapshot.model,
+            client_session_id,
+        )
+    } else {
+        let models = asr_engine.ensure_models_loaded()?;
+        // Release standby wake-word stream strictly before opening active capture.
+        wake_word.pause();
+        asr_engine.start_recording(app.clone(), models, SessionOrigin::Studio, client_session_id)
+    };
+
+    let session_id = match session_result {
         Ok(sid) => sid,
         Err(e) => {
             if !is_voice_activation_paused_for_recording(&asr_engine, &shortcut_mgr) {

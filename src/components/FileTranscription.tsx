@@ -19,6 +19,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import {
+  ExecutionMode,
   ExecutionModePayload,
   FileTranscriptionResult,
   FileWaveformInfo,
@@ -64,6 +65,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
   const [saved, setSaved] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<'text' | 'timestamps' | 'srt'>('text');
   const [usePersianTypography, setUsePersianTypography] = useState<boolean>(true);
+  const [execMode, setExecMode] = useState<ExecutionMode>('offline');
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(false);
   const [isRefiningGemini, setIsRefiningGemini] = useState<boolean>(false);
   const [rawTextBeforeAi, setRawTextBeforeAi] = useState<string | null>(null);
@@ -73,9 +75,13 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
   useEffect(() => {
     let unlistenMode: (() => void) | null = null;
     invoke<ExecutionModePayload>('get_execution_mode')
-      .then((payload) => setHasGeminiKey(payload.hasApiKey))
+      .then((payload) => {
+        setExecMode(payload.mode);
+        setHasGeminiKey(payload.hasApiKey);
+      })
       .catch(() => {});
     listen<ExecutionModePayload>('execution-mode://changed', (event) => {
+      setExecMode(event.payload.mode);
       setHasGeminiKey(event.payload.hasApiKey);
     })
       .then((fn) => {
@@ -162,11 +168,19 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
       );
       return;
     }
-    if (!isModelLoaded) {
+    if (execMode === 'offline' && !isModelLoaded) {
       setError(
         language === 'fa'
           ? 'مدل هنوز در حافظه RAM بارگذاری نشده است. لطفاً ابتدا در تب مدیریت مدل‌ها آن را بارگذاری کنید.'
           : 'Model is not loaded in RAM. Please load models in the Model Manager tab.'
+      );
+      return;
+    }
+    if (execMode === 'online' && !hasGeminiKey) {
+      setError(
+        language === 'fa'
+          ? 'کلید Gemini API ثبت نشده است. لطفاً در تنظیمات اتصال هوش مصنوعی کلید را وارد کنید.'
+          : 'Gemini API key is not configured. Add it in AI Connection settings.'
       );
       return;
     }
@@ -226,12 +240,18 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
       });
       unlistensRef.current.push(uCancelled);
 
-      // Start non-blocking background job
-      const jobId = await invoke<string>('start_file_transcription', {
-        filePath,
-        languageMode,
-        beamWidth,
-      });
+      // Start non-blocking background job (Offline TinyASR or Online Gemini)
+      const jobId =
+        execMode === 'online'
+          ? await invoke<string>('start_file_transcription_online', {
+              filePath,
+              languageMode,
+            })
+          : await invoke<string>('start_file_transcription', {
+              filePath,
+              languageMode,
+              beamWidth,
+            });
       setActiveJobId(jobId);
     } catch (err: any) {
       setError(String(err));
@@ -330,15 +350,36 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
             </div>
           </div>
 
-          {durationSecs > 0 && (
-            <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-lg bg-navy-950/80 border border-slate-800 text-[11px] text-slate-300 font-mono">
-              <Clock className="w-3 h-3 text-cyan-400" />
-              <span>{t('audioDuration')}:</span>
-              <span className="text-cyan-300 font-semibold" dir="ltr">
-                {formatTime(durationSecs)}
+          <div className="flex items-center gap-2 flex-wrap">
+            <span
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border ${
+                execMode === 'online'
+                  ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300'
+                  : 'bg-cyan-500/10 border-cyan-500/25 text-cyan-300'
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>
+                {execMode === 'online'
+                  ? language === 'fa'
+                    ? 'حالت آنلاین (Gemini)'
+                    : 'Online (Gemini)'
+                  : language === 'fa'
+                    ? 'حالت آفلاین (TinyASR)'
+                    : 'Offline (TinyASR)'}
               </span>
-            </div>
-          )}
+            </span>
+
+            {durationSecs > 0 && (
+              <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-lg bg-navy-950/80 border border-slate-800 text-[11px] text-slate-300 font-mono">
+                <Clock className="w-3 h-3 text-cyan-400" />
+                <span>{t('audioDuration')}:</span>
+                <span className="text-cyan-300 font-semibold" dir="ltr">
+                  {formatTime(durationSecs)}
+                </span>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Dropzone container */}

@@ -1,7 +1,8 @@
 use serde_json::json;
 use voxlocal_lib::system::gemini::{
-    extract_gemini_text, mask_api_key, sanitize_model_id, validate_api_key, ExecutionMode,
-    GeminiPromptPreset, GeminiSettings, GeminiSettingsUpdate, GeminiState, DEFAULT_GEMINI_MODEL,
+    extract_gemini_text, mask_api_key, pcm_f32_to_wav, sanitize_model_id,
+    transcribe_audio_file_with_gemini, validate_api_key, ExecutionMode, GeminiPromptPreset,
+    GeminiSettings, GeminiSettingsUpdate, GeminiState, DEFAULT_GEMINI_MODEL,
 };
 
 #[test]
@@ -164,4 +165,31 @@ fn prompt_presets_and_response_extractor_behave_as_expected() {
     assert!(err.contains("SAFETY"));
 
     assert!(extract_gemini_text(&json!({})).is_err());
+}
+
+#[test]
+fn pcm_f32_to_wav_produces_valid_16k_mono_header_and_size() {
+    let samples = vec![0.0_f32, 0.5, -0.5, 1.0, -1.0];
+    let wav = pcm_f32_to_wav(&samples, 16_000);
+    assert_eq!(wav.len(), 44 + samples.len() * 2);
+    assert_eq!(&wav[0..4], b"RIFF");
+    assert_eq!(&wav[8..12], b"WAVE");
+    assert_eq!(&wav[12..16], b"fmt ");
+    assert_eq!(&wav[36..40], b"data");
+    let sr = u32::from_le_bytes([wav[24], wav[25], wav[26], wav[27]]);
+    assert_eq!(sr, 16_000);
+}
+
+#[test]
+fn online_file_transcription_rejects_oversized_files_before_network() {
+    let oversized = vec![0_u8; 20 * 1024 * 1024 + 1];
+    let err = transcribe_audio_file_with_gemini(
+        "AIzaSyTestKeyExample1234567890",
+        "gemini-2.5-flash",
+        &oversized,
+        "audio/wav",
+        "fa",
+    )
+    .expect_err("Files > 20MB should be rejected locally");
+    assert!(err.contains("20 MB"));
 }

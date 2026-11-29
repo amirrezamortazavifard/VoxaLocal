@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use base64::Engine as _;
 use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -366,6 +367,174 @@ pub fn enhance_text_with_gemini(
     let clean_key = validate_api_key(api_key)?;
     let clean_model = sanitize_model_id(model)?;
     call_gemini_generate(&clean_key, &clean_model, instruction, transcript, 0.2, 2048)
+}
+
+/// Encode raw 16-kHz mono f32 PCM samples to a minimal valid WAV byte buffer.
+pub fn pcm_f32_to_wav(samples: &[f32], sample_rate: u32) -> Vec<u8> {
+    let num_samples = samples.len() as u32;
+    // Convert f32 → i16
+    let pcm_i16: Vec<i16> = samples
+        .iter()
+        .map(|&s| (s.clamp(-1.0, 1.0) * 32767.0) as i16)
+        .collect();
+    let data_bytes = num_samples * 2; // 2 bytes per i16 sample
+    let chunk_size = 36 + data_bytes;
+
+    let mut buf = Vec::with_capacity(44 + data_bytes as usize);
+    // RIFF header
+    buf.extend_from_slice(b"RIFF");
+    buf.extend_from_slice(&chunk_size.to_le_bytes());
+    buf.extend_from_slice(b"WAVE");
+    // fmt chunk
+    buf.extend_from_slice(b"fmt ");
+    buf.extend_from_slice(&16u32.to_le_bytes()); // chunk size
+    buf.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    buf.extend_from_slice(&1u16.to_le_bytes()); // mono
+    buf.extend_from_slice(&sample_rate.to_le_bytes());
+    buf.extend_from_slice(&(sample_rate * 2).to_le_bytes()); // byte rate
+    buf.extend_from_slice(&2u16.to_le_bytes()); // block align
+    buf.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    // data chunk
+    buf.extend_from_slice(b"data");
+    buf.extend_from_slice(&data_bytes.to_le_bytes());
+    for s in &pcm_i16 {
+        buf.extend_from_slice(&s.to_le_bytes());
+    }
+    buf
+}
+
+/// Transcribe raw audio (f32 PCM at any sample rate, mono) using the Gemini multimodal API.
+/// The audio is resampled to 16 kHz internally only if the mime type is audio/wav.
+/// For arbitrary file bytes (e.g. mp3, m4a, ogg), pass them as-is with the correct mime_type.
+pub fn transcribe_audio_pcm_with_gemini(
+    api_key: &str,
+    model: &str,
+    pcm_samples: &[f32],
+    sample_rate: u32,
+    language_hint: &str,
+) -> Result<String, String> {
+    let clean_key = validate_api_key(api_key)?;
+    let clean_model = sanitize_model_id(model)?;
+
+    let wav_bytes = pcm_f32_to_wav(pcm_samples, sample_rate);
+    let b64 = base64::engine::general_purpose::STANDARD.encode(&wav_bytes);
+
+    let lang_instruction = if language_hint.starts_with("fa") {
+        "The audio is in Persian (Farsi). Transcribe every spoken word exactly as said, with correct Persian spelling and half-spaces (نیم‌فاصله / ZWNJ). Return ONLY the transcribed text, nothing else."
+    } else if language_hint.starts_with("en") {
+        "Transcribe this audio in English exactly as spoken. Return ONLY the transcribed text."
+    } else {
+        "The audio may be in Persian, English, or a mix of both. Transcribe every word exactly as spoken, with correct Persian spelling/half-spaces where Persian is used. Return ONLY the transcribed text, nothing else."
+    };
+
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
+    );
+    let agent = build_https_agent(10, 60)?;
+    let payload = json!({
+        "contents": [{
+            "parts": [
+                { "text": lang_instruction },
+                {
+                    "inline_data": {
+                        "mime_type": "audio/wav",
+                        "data": b64
+                    }
+                }
+            ]
+        }],
+        "generationConfig": {
+            "temperature": 0.0,
+            "maxOutputTokens": 8192
+        }
+    });
+
+    let resp = agent
+        .post(&url)
+        .set("Content-Type", "application/json")
+        .set("x-goog-api-key", &clean_key)
+        .send_json(payload)
+        .map_err(|e| format!("Network error while calling Gemini transcription API: {e}"))?;
+
+    let body: Value = resp
+        .into_json()
+        .map_err(|e| format!("Failed to parse Gemini transcription response: {e}"))?;
+
+    extract_gemini_text(&body)
+}
+
+/// Transcribe an audio file by its raw bytes and MIME type using Gemini multimodal API.
+/// Suitable for mp3, wav, ogg, m4a, flac, aac, etc.
+pub fn transcribe_audio_file_with_gemini(
+    api_key: &str,
+    model: &str,
+    file_bytes: &[u8],
+    mime_type: &str,
+    language_hint: &str,
+) -> Result<String, String> {
+    if file_bytes.len() > 20 * 1024 * 1024 {
+        return Err(
+            "Audio file is too large for inline Gemini transcription (max 20 MB). \
+             Please use the offline mode for long recordings."
+                .to_string(),
+        );
+    }
+
+    let clean_key = validate_api_key(api_key)?;
+    let clean_model = sanitize_model_id(model)?;
+
+    let b64 = base64::engine::general_purpose::STANDARD.encode(file_bytes);
+
+    let lang_instruction = if language_hint.starts_with("fa") {
+        "The audio is in Persian (Farsi). Transcribe every spoken word exactly as said, with correct Persian spelling and half-spaces (نیم‌فاصله / ZWNJ). Return ONLY the transcribed text, nothing else."
+    } else if language_hint.starts_with("en") {
+        "Transcribe this audio in English exactly as spoken. Return ONLY the transcribed text."
+    } else {
+        "The audio may be in Persian, English, or a mix of both. Transcribe every word exactly as spoken with correct Persian spelling/half-spaces where applicable. Return ONLY the transcribed text."
+    };
+
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{clean_model}:generateContent"
+    );
+    let agent = build_https_agent(10, 90)?;
+    let payload = json!({
+        "contents": [{
+            "parts": [
+                { "text": lang_instruction },
+                {
+                    "inline_data": {
+                        "mime_type": mime_type,
+                        "data": b64
+                    }
+                }
+            ]
+        }],
+        "generationConfig": {
+            "temperature": 0.0,
+            "maxOutputTokens": 8192
+        }
+    });
+
+    let resp = agent
+        .post(&url)
+        .set("Content-Type", "application/json")
+        .set("x-goog-api-key", &clean_key)
+        .send_json(payload)
+        .map_err(|e| match e {
+            ureq::Error::Transport(t) => {
+                format!("Network error while calling Gemini file transcription API: {t}")
+            }
+            ureq::Error::Status(s, r) => {
+                let body = r.into_string().unwrap_or_default();
+                format!("Gemini API error ({s}): {body}")
+            }
+        })?;
+
+    let body: Value = resp
+        .into_json()
+        .map_err(|e| format!("Failed to parse Gemini file transcription response: {e}"))?;
+
+    extract_gemini_text(&body)
 }
 
 fn call_gemini_generate(

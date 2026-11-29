@@ -21,6 +21,7 @@ pub struct ActiveSession {
     pub origin: crate::asr::SessionOrigin,
     pub command_sender: Sender<SessionCommand>,
     pub worker_handle: Option<JoinHandle<()>>,
+    pub is_online: bool,
 }
 
 pub fn spawn_session_worker(
@@ -182,4 +183,157 @@ fn dispatch_events(
             }
         }
     }
+}
+
+/// Spawns a lightweight audio-buffering worker for Online (Gemini) speech-to-text sessions.
+/// Leaves the offline TinyASR pipeline untouched.
+pub fn spawn_online_session_worker(
+    app: AppHandle,
+    session_id: String,
+    origin: crate::asr::SessionOrigin,
+    api_key: String,
+    model: String,
+    language_mode: String,
+    custom_dictionary: Arc<RwLock<Vec<String>>>,
+    command_receiver: Receiver<SessionCommand>,
+) -> JoinHandle<()> {
+    const MAX_ONLINE_SAMPLES: usize = 16_000 * 300; // 5 minutes at 16 kHz mono
+
+    thread::Builder::new()
+        .name(format!("voxlocal-online-asr-{session_id}"))
+        .spawn(move || {
+            log::info!(
+                "[Online ASR Worker {session_id}] Started Gemini session (model: {model}, lang: {language_mode})"
+            );
+
+            let _ = app.emit(
+                "asr://status",
+                StatusEventPayload {
+                    session_id: Some(session_id.clone()),
+                    status: "recording".to_string(),
+                    message: None,
+                },
+            );
+
+            let mut pcm_buffer: Vec<f32> = Vec::with_capacity(16_000 * 15);
+            let mut is_cancelled = false;
+
+            while let Ok(cmd) = command_receiver.recv() {
+                match cmd {
+                    SessionCommand::Audio(chunk) => {
+                        if pcm_buffer.len() < MAX_ONLINE_SAMPLES {
+                            let remaining = MAX_ONLINE_SAMPLES - pcm_buffer.len();
+                            let take = chunk.len().min(remaining);
+                            pcm_buffer.extend_from_slice(&chunk[..take]);
+                        }
+                    }
+                    SessionCommand::Finish => {
+                        break;
+                    }
+                    SessionCommand::Cancel => {
+                        is_cancelled = true;
+                        break;
+                    }
+                }
+            }
+
+            if is_cancelled {
+                log::info!("[Online ASR Worker {session_id}] Cancelled.");
+                let _ = app.emit(
+                    "asr://status",
+                    StatusEventPayload {
+                        session_id: Some(session_id),
+                        status: "idle".to_string(),
+                        message: None,
+                    },
+                );
+                return;
+            }
+
+            // Skip network request for accidental sub-200ms taps
+            if pcm_buffer.len() < 3_200 {
+                log::info!("[Online ASR Worker {session_id}] Audio too short (<0.2s); skipping Gemini call.");
+                let _ = app.emit(
+                    "asr://status",
+                    StatusEventPayload {
+                        session_id: Some(session_id),
+                        status: "idle".to_string(),
+                        message: None,
+                    },
+                );
+                if origin == crate::asr::SessionOrigin::QuickDictation {
+                    let _ = app.emit("quick-dictation://finalized", ());
+                }
+                return;
+            }
+
+            let _ = app.emit(
+                "asr://status",
+                StatusEventPayload {
+                    session_id: Some(session_id.clone()),
+                    status: "processing".to_string(),
+                    message: Some("transcribing_online".to_string()),
+                },
+            );
+
+            let duration_secs = pcm_buffer.len() as f32 / 16_000.0;
+            match crate::system::gemini::transcribe_audio_pcm_with_gemini(
+                &api_key,
+                &model,
+                &pcm_buffer,
+                16_000,
+                &language_mode,
+            ) {
+                Ok(text) => {
+                    let dict = custom_dictionary.read().clone();
+                    let raw_words: Vec<WordItem> = text
+                        .split_whitespace()
+                        .map(|w| WordItem {
+                            text: w.to_string(),
+                            start: 0.0,
+                            end: duration_secs,
+                            join: false,
+                        })
+                        .collect();
+                    let words = apply_custom_dictionary(raw_words, &dict);
+
+                    if !words.is_empty() {
+                        let _ = app.emit(
+                            "asr://commit",
+                            CommitEventPayload {
+                                session_id: session_id.clone(),
+                                words,
+                            },
+                        );
+                    }
+
+                    let _ = app.emit(
+                        "asr://status",
+                        StatusEventPayload {
+                            session_id: Some(session_id),
+                            status: "idle".to_string(),
+                            message: None,
+                        },
+                    );
+                    if origin == crate::asr::SessionOrigin::QuickDictation {
+                        let _ = app.emit("quick-dictation://finalized", ());
+                    }
+                }
+                Err(err) => {
+                    log::error!("[Online ASR Worker {session_id}] Gemini transcription failed: {err}");
+                    let _ = app.emit(
+                        "asr://status",
+                        StatusEventPayload {
+                            session_id: Some(session_id),
+                            status: "error".to_string(),
+                            message: Some(err.clone()),
+                        },
+                    );
+                    if origin == crate::asr::SessionOrigin::QuickDictation {
+                        let _ = app.emit("quick-dictation://error", err);
+                    }
+                }
+            }
+        })
+        .expect("Failed to spawn Online ASR worker thread")
 }

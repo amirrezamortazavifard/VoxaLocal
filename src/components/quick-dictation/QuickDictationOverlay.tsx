@@ -19,7 +19,6 @@ import {
   CommitEventPayload,
   ExecutionMode,
   ExecutionModePayload,
-  GeminiSettingsPublic,
   PartialEventPayload,
   WordItem,
 } from '../../types/asr';
@@ -56,13 +55,9 @@ export const QuickDictationOverlay: React.FC = () => {
   const [waveTick, setWaveTick] = useState(0);
   const [execMode, setExecMode] = useState<ExecutionMode>('offline');
   const [hasGeminiKey, setHasGeminiKey] = useState(false);
-  const [autoRefineGemini, setAutoRefineGemini] = useState(true);
   const [isRefiningGemini, setIsRefiningGemini] = useState(false);
+  const [isTranscribingOnline, setIsTranscribingOnline] = useState(false);
   const [rawTranscriptBeforeAi, setRawTranscriptBeforeAi] = useState<string | null>(null);
-
-  const execModeRef = useRef<ExecutionMode>('offline');
-  const hasGeminiKeyRef = useRef<boolean>(false);
-  const autoRefineRef = useRef<boolean>(true);
 
   const committedWordsRef = useRef<WordItem[]>([]);
   const openWordsRef = useRef<WordItem[]>([]);
@@ -88,30 +83,11 @@ export const QuickDictationOverlay: React.FC = () => {
     isUserEditingRef.current = isUserEditing;
   }, [isUserEditing]);
 
-  useEffect(() => {
-    execModeRef.current = execMode;
-  }, [execMode]);
-
-  useEffect(() => {
-    hasGeminiKeyRef.current = hasGeminiKey;
-  }, [hasGeminiKey]);
-
-  useEffect(() => {
-    autoRefineRef.current = autoRefineGemini;
-  }, [autoRefineGemini]);
-
   const refreshExecutionMode = async () => {
     try {
-      const [modePayload, geminiSettings] = await Promise.all([
-        invoke<ExecutionModePayload>('get_execution_mode'),
-        invoke<GeminiSettingsPublic>('get_gemini_settings'),
-      ]);
+      const modePayload = await invoke<ExecutionModePayload>('get_execution_mode');
       setExecMode(modePayload.mode);
-      execModeRef.current = modePayload.mode;
       setHasGeminiKey(modePayload.hasApiKey);
-      hasGeminiKeyRef.current = modePayload.hasApiKey;
-      setAutoRefineGemini(geminiSettings.autoRefineDictation);
-      autoRefineRef.current = geminiSettings.autoRefineDictation;
     } catch {
       // Keep default offline mode when backend state is unavailable
     }
@@ -214,6 +190,7 @@ export const QuickDictationOverlay: React.FC = () => {
         setTranscriptText('');
         setRawTranscriptBeforeAi(null);
         setIsRefiningGemini(false);
+        setIsTranscribingOnline(false);
         setIsUserEditing(false);
         isUserEditingRef.current = false;
         setErrorMessage(null);
@@ -227,10 +204,7 @@ export const QuickDictationOverlay: React.FC = () => {
 
       const uModeChanged = await listen<ExecutionModePayload>('execution-mode://changed', (event) => {
         setExecMode(event.payload.mode);
-        execModeRef.current = event.payload.mode;
         setHasGeminiKey(event.payload.hasApiKey);
-        hasGeminiKeyRef.current = event.payload.hasApiKey;
-        refreshExecutionMode();
       });
       unlistens.push(uModeChanged);
 
@@ -262,11 +236,19 @@ export const QuickDictationOverlay: React.FC = () => {
       });
       unlistens.push(uWakeChime);
 
-      const uStatus = await listen<{ status: string }>('asr://status', (event) => {
+      const uStatus = await listen<{ status: string; message?: string | null }>('asr://status', (event) => {
         if (event.payload.status === 'recording') {
           setIsRecording(true);
+          setIsTranscribingOnline(false);
           setOverlayState('recording');
           if (!startTimeRef.current) startTimeRef.current = Date.now();
+        } else if (
+          event.payload.status === 'processing' &&
+          event.payload.message === 'transcribing_online'
+        ) {
+          setIsRecording(false);
+          setIsTranscribingOnline(true);
+          setOverlayState('result');
         }
       });
       unlistens.push(uStatus);
@@ -319,6 +301,7 @@ export const QuickDictationOverlay: React.FC = () => {
 
       const uFinalized = await listen('quick-dictation://finalized', () => {
         setIsRecording(false);
+        setIsTranscribingOnline(false);
         setOverlayState('result');
 
         let finalFormatted = '';
@@ -363,15 +346,6 @@ export const QuickDictationOverlay: React.FC = () => {
               }),
             },
           }).catch(console.error);
-
-          if (
-            !isUserEditingRef.current &&
-            execModeRef.current === 'online' &&
-            hasGeminiKeyRef.current &&
-            autoRefineRef.current
-          ) {
-            handleRefineWithGemini(textToSave);
-          }
         }
       });
       unlistens.push(uFinalized);
@@ -385,12 +359,14 @@ export const QuickDictationOverlay: React.FC = () => {
         tailWordsRef.current = [];
         setRawTranscriptBeforeAi(null);
         setIsRefiningGemini(false);
+        setIsTranscribingOnline(false);
       });
       unlistens.push(uDismissed);
 
       const uError = await listen<string>('quick-dictation://error', (event) => {
         setErrorMessage(event.payload);
         setIsRecording(false);
+        setIsTranscribingOnline(false);
         setOverlayState('error');
       });
       unlistens.push(uError);
@@ -696,10 +672,16 @@ export const QuickDictationOverlay: React.FC = () => {
 
             {/* 3. Clean Editable Transcript Area */}
             <div className="relative flex-1 min-h-0 my-1 flex flex-col">
-              {isRefiningGemini && (
+              {(isTranscribingOnline || isRefiningGemini) && (
                 <div className="mb-1 flex items-center justify-center gap-1.5 text-[10px] font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-lg py-0.5 px-2 shrink-0">
                   <Loader2 className="w-3 h-3 animate-spin" />
-                  <span>{t('geminiRefining')}</span>
+                  <span>
+                    {isTranscribingOnline
+                      ? language === 'fa'
+                        ? 'در حال تبدیل صدا به متن با Gemini...'
+                        : 'Transcribing audio with Gemini...'
+                      : t('geminiRefining')}
+                  </span>
                 </div>
               )}
               <textarea
@@ -713,9 +695,13 @@ export const QuickDictationOverlay: React.FC = () => {
                 dir="auto"
                 className="w-full flex-1 px-2.5 py-1.5 rounded-xl bg-transparent border border-transparent hover:border-white/[0.06] focus:bg-white/[0.02] focus:border-cyan-400/45 text-slate-100 text-[13.5px] leading-relaxed resize-none font-sans select-text focus:outline-none transition-colors"
                 placeholder={
-                  language === 'fa'
-                    ? 'صحبت کنید؛ متن به صورت زنده اینجا ظاهر می‌شود و قابل ویرایش است...'
-                    : 'Speak now; your live transcription appears here and can be edited directly...'
+                  execMode === 'online'
+                    ? language === 'fa'
+                      ? 'صحبت کنید؛ پس از توقف، صدا با Gemini به متن تبدیل می‌شود...'
+                      : 'Speak now; audio will be transcribed by Gemini when you stop...'
+                    : language === 'fa'
+                      ? 'صحبت کنید؛ متن به صورت زنده اینجا ظاهر می‌شود و قابل ویرایش است...'
+                      : 'Speak now; your live transcription appears here and can be edited directly...'
                 }
               />
             </div>

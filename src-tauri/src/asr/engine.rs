@@ -6,7 +6,9 @@ use tauri::AppHandle;
 use uuid::Uuid;
 
 use crate::asr::model_manager::ModelManager;
-use crate::asr::session::{spawn_session_worker, ActiveSession, SessionCommand};
+use crate::asr::session::{
+    spawn_online_session_worker, spawn_session_worker, ActiveSession, SessionCommand,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -153,6 +155,14 @@ impl AsrEngine {
         self.active_session.read().is_some()
     }
 
+    pub fn is_active_session_online(&self) -> bool {
+        self.active_session
+            .read()
+            .as_ref()
+            .map(|s| s.is_online)
+            .unwrap_or(false)
+    }
+
     pub fn active_origin(&self) -> Option<SessionOrigin> {
         self.active_session.read().as_ref().map(|s| s.origin)
     }
@@ -200,10 +210,61 @@ impl AsrEngine {
             origin,
             command_sender: tx,
             worker_handle: Some(handle),
+            is_online: false,
         };
 
         *session_guard = Some(active);
         log::info!("Recording session started [{:?}]: {}", origin, session_id);
+        Ok(session_id)
+    }
+
+    /// Starts an Online (Gemini) audio-buffering session without loading offline TinyASR models.
+    pub fn start_online_recording(
+        &self,
+        app: AppHandle,
+        origin: SessionOrigin,
+        api_key: String,
+        model: String,
+        client_session_id: Option<String>,
+    ) -> Result<String, String> {
+        let mut session_guard = self.active_session.write();
+        if let Some(active) = session_guard.as_ref() {
+            return Err(format!(
+                "RECORDING_ALREADY_ACTIVE: A recording session ({:?}, id: {}) is already active.",
+                active.origin, active.session_id
+            ));
+        }
+
+        let session_id = client_session_id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        let (tx, rx) = bounded::<SessionCommand>(256);
+        let settings = self.settings.read().clone();
+        let dictionary = Arc::clone(&self.custom_dictionary);
+
+        let handle = spawn_online_session_worker(
+            app,
+            session_id.clone(),
+            origin,
+            api_key,
+            model,
+            settings.language_mode,
+            dictionary,
+            rx,
+        );
+
+        let active = ActiveSession {
+            session_id: session_id.clone(),
+            origin,
+            command_sender: tx,
+            worker_handle: Some(handle),
+            is_online: true,
+        };
+
+        *session_guard = Some(active);
+        log::info!(
+            "Online Gemini recording session started [{:?}]: {}",
+            origin,
+            session_id
+        );
         Ok(session_id)
     }
 
@@ -231,12 +292,19 @@ impl AsrEngine {
 
         if let Some(mut active) = session_guard.take() {
             let _ = active.command_sender.send(SessionCommand::Finish);
-            if let Some(handle) = active.worker_handle.take() {
-                let _ = handle.join();
+            if !active.is_online {
+                // Offline TinyASR finalizes in milliseconds; join synchronously.
+                if let Some(handle) = active.worker_handle.take() {
+                    let _ = handle.join();
+                }
+            } else {
+                // Online Gemini worker runs HTTPS in the background and emits finalized events when ready.
+                drop(active.worker_handle.take());
             }
             log::info!(
-                "Recording session stopped [{:?}]: {}",
+                "Recording session stopped [{:?}, online={}]: {}",
                 origin,
+                active.is_online,
                 active.session_id
             );
             Ok(())
