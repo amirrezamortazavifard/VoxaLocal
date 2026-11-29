@@ -7,8 +7,8 @@ use crossbeam_channel::bounded;
 use voxlocal_lib::shortcuts::state_machine::{PttState, PttStateMachine};
 use voxlocal_lib::wake_word::{
     SherpaKwsDetector, StandbyBackend, StandbyControl, VoiceActivationMode,
-    VoiceActivationSettings, VoiceActivationState, WakeWordDetector, WakeWordModelPaths,
-    WakeWordService, DEFAULT_WAKE_PHRASE_ID,
+    VoiceActivationSettings, VoiceActivationState, WakeSensitivity, WakeWordDetector,
+    WakeWordModelPaths, WakeWordService, DEFAULT_WAKE_PHRASE_ID,
 };
 
 struct MockStandbyBackend {
@@ -108,8 +108,14 @@ fn persisted_settings_corrupt_or_unknown_phrase_handle_safely() {
         enabled: true,
         wake_phrase: "custom_phrase".to_string(),
         mode: VoiceActivationMode::WakeOnly,
+        sensitivity: WakeSensitivity::High,
     };
     assert!(invalid.validate().is_err());
+
+    let legacy_sens = VoiceActivationSettings::from_persisted_json(
+        r#"{"enabled":true,"wakePhrase":"hey_voxa","mode":"wake_only"}"#,
+    );
+    assert_eq!(legacy_sens.sensitivity, WakeSensitivity::Balanced);
 }
 
 #[test]
@@ -126,6 +132,7 @@ fn duplicate_start_and_pause_are_idempotent() {
             enabled: true,
             wake_phrase: "hey_voxa".to_string(),
             mode: VoiceActivationMode::WakeOnly,
+            sensitivity: WakeSensitivity::Balanced,
         },
         false,
     )
@@ -172,6 +179,7 @@ fn standby_mic_released_before_wake_callback_and_single_trigger() {
             enabled: true,
             wake_phrase: "hey_voxa".to_string(),
             mode: VoiceActivationMode::WakeOnly,
+            sensitivity: WakeSensitivity::Balanced,
         },
         false,
     )
@@ -249,6 +257,7 @@ fn device_change_restarts_when_idle_and_stays_paused_when_busy() {
             enabled: true,
             wake_phrase: "hey_voxa".to_string(),
             mode: VoiceActivationMode::WakeOnly,
+            sensitivity: WakeSensitivity::Balanced,
         },
         false,
     )
@@ -287,6 +296,7 @@ fn missing_model_sets_error_state_without_panicking() {
                 enabled: true,
                 wake_phrase: "hey_voxa".to_string(),
                 mode: VoiceActivationMode::WakeOnly,
+                sensitivity: WakeSensitivity::Balanced,
             },
             false,
         )
@@ -384,4 +394,38 @@ fn sherpa_onnx_kws_model_load_and_wav_poc() {
             }
         }
     }
+}
+
+#[test]
+fn changing_wake_sensitivity_restarts_enabled_listener() {
+    let (backend, _tx) = MockStandbyBackend::new(true);
+    let svc = WakeWordService::with_backend(backend.clone());
+
+    svc.update_settings(
+        VoiceActivationSettings {
+            enabled: true,
+            wake_phrase: "hey_voxa".to_string(),
+            mode: VoiceActivationMode::WakeOnly,
+            sensitivity: WakeSensitivity::Low,
+        },
+        false,
+    )
+    .unwrap();
+    assert_eq!(svc.status().sensitivity, WakeSensitivity::Low);
+
+    svc.update_settings(
+        VoiceActivationSettings {
+            enabled: true,
+            wake_phrase: "hey_voxa".to_string(),
+            mode: VoiceActivationMode::WakeOnly,
+            sensitivity: WakeSensitivity::High,
+        },
+        false,
+    )
+    .unwrap();
+    assert_eq!(svc.status().sensitivity, WakeSensitivity::High);
+    assert_eq!(svc.state(), VoiceActivationState::Listening);
+    assert_eq!(backend.seen_devices.lock().unwrap().len(), 2);
+
+    svc.shutdown();
 }

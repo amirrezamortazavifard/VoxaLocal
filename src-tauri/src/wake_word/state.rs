@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::settings::VoiceActivationMode;
+use super::settings::{VoiceActivationMode, WakeSensitivity};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -48,6 +48,8 @@ pub struct VoiceActivationStatusPayload {
     pub state: VoiceActivationState,
     pub wake_phrase: String,
     pub mode: VoiceActivationMode,
+    #[serde(default)]
+    pub sensitivity: WakeSensitivity,
     pub error_message: Option<String>,
     pub model_ready: bool,
 }

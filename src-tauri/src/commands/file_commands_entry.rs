@@ -1,4 +1,4 @@
-use crate::asr::ModelManager;
+use crate::asr::{AsrEngine, ModelManager};
 use crate::commands::file_commands::{
     cancel_file_transcription_job, get_waveform_info, start_file_transcription_job,
     transcribe_file, FileTranscriptionManager, FileTranscriptionResult, FileWaveformInfo,
@@ -25,6 +25,7 @@ pub fn start_file_transcription(
     beam_width: Option<usize>,
     model_manager: State<'_, Arc<ModelManager>>,
     file_manager: State<'_, Arc<FileTranscriptionManager>>,
+    asr_engine: State<'_, Arc<AsrEngine>>,
 ) -> Result<String, String> {
     let path = PathBuf::from(file_path);
     let lang = language_mode.unwrap_or_else(|| "fa".to_string());
@@ -34,6 +35,7 @@ pub fn start_file_transcription(
         app,
         Arc::clone(&model_manager),
         Arc::clone(&file_manager),
+        asr_engine.custom_dictionary(),
         &path,
         &lang,
         beam,

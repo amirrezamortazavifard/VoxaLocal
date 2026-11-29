@@ -211,6 +211,8 @@ export interface UpdateCheckResult {
 
 export type VoiceActivationMode = 'wake_only';
 
+export type WakeSensitivity = 'low' | 'balanced' | 'high';
+
 export type VoiceActivationState =
   | 'disabled'
   | 'starting'
@@ -224,6 +226,7 @@ export interface VoiceActivationSettings {
   enabled: boolean;
   wakePhrase: string;
   mode: VoiceActivationMode;
+  sensitivity?: WakeSensitivity;
 }
 
 export interface VoiceActivationStatusPayload {
@@ -231,6 +234,7 @@ export interface VoiceActivationStatusPayload {
   state: VoiceActivationState;
   wakePhrase: string;
   mode: VoiceActivationMode;
+  sensitivity?: WakeSensitivity;
   errorMessage?: string | null;
   modelReady: boolean;
 }

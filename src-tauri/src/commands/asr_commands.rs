@@ -2,6 +2,7 @@ use crate::asr::{AsrEngine, RecognitionSettings, SessionOrigin};
 use crate::audio::AudioCapture;
 use crate::commands::voice_activation_commands::is_voice_activation_paused_for_recording;
 use crate::shortcuts::manager::ShortcutManager;
+use crate::storage::SettingsRepository;
 use crate::wake_word::WakeWordService;
 use std::sync::Arc;
 use tauri::{AppHandle, State};
@@ -17,8 +18,13 @@ pub fn get_recognition_settings(
 pub fn update_recognition_settings(
     settings: RecognitionSettings,
     asr_engine: State<'_, Arc<AsrEngine>>,
+    settings_repo: State<'_, Arc<SettingsRepository>>,
 ) -> Result<RecognitionSettings, String> {
-    asr_engine.update_settings(settings)
+    let updated = asr_engine.update_settings(settings)?;
+    if let Ok(serialized) = serde_json::to_string(&updated) {
+        let _ = settings_repo.set("recognition_settings", &serialized);
+    }
+    Ok(updated)
 }
 
 #[tauri::command]

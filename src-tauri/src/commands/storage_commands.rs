@@ -1,3 +1,4 @@
+use crate::asr::{parse_dictionary_json, AsrEngine, VocalModeConfig};
 use crate::storage::{HistoryRepository, SettingsRepository, TranscriptRecord};
 use std::sync::Arc;
 use tauri::State;
@@ -43,6 +44,17 @@ pub fn set_app_setting(
     key: String,
     value: String,
     settings_repo: State<'_, Arc<SettingsRepository>>,
+    asr_engine: State<'_, Arc<AsrEngine>>,
 ) -> Result<(), String> {
-    settings_repo.set(&key, &value)
+    settings_repo.set(&key, &value)?;
+    match key.as_str() {
+        "custom_dictionary" => {
+            asr_engine.update_custom_dictionary(parse_dictionary_json(&value));
+        }
+        "vocal_mode_config" => {
+            asr_engine.update_vocal_mode_config(VocalModeConfig::from_persisted_json(&value));
+        }
+        _ => {}
+    }
+    Ok(())
 }

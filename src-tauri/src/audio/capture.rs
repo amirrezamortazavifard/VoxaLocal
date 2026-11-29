@@ -11,6 +11,7 @@ use tauri::{AppHandle, Emitter};
 use crate::asr::events::AudioLevelPayload;
 use crate::asr::AsrEngine;
 use crate::audio::buffer::{calculate_rms_and_peak, AudioBufferStats};
+use crate::audio::conditioning::{AudioConditioner, StereoSmartDownmixer};
 use crate::audio::devices::get_input_device;
 use crate::audio::resampler::AudioResampler;
 
@@ -113,10 +114,11 @@ impl AudioCapture {
                     SampleFormat::F32 => {
                         let tx = audio_tx.clone();
                         let stats = Arc::clone(&stats_clone);
+                        let mut downmixer = StereoSmartDownmixer::new();
                         device.build_input_stream(
                             &config,
                             move |data: &[f32], _: &cpal::InputCallbackInfo| {
-                                push_downmixed_f32(data, channels, &tx, &stats);
+                                push_downmixed_f32(data, channels, &tx, &stats, &mut downmixer);
                             },
                             err_fn,
                             None,
@@ -125,10 +127,11 @@ impl AudioCapture {
                     SampleFormat::I16 => {
                         let tx = audio_tx.clone();
                         let stats = Arc::clone(&stats_clone);
+                        let mut downmixer = StereoSmartDownmixer::new();
                         device.build_input_stream(
                             &config,
                             move |data: &[i16], _: &cpal::InputCallbackInfo| {
-                                push_downmixed_i16(data, channels, &tx, &stats);
+                                push_downmixed_i16(data, channels, &tx, &stats, &mut downmixer);
                             },
                             err_fn,
                             None,
@@ -137,10 +140,11 @@ impl AudioCapture {
                     SampleFormat::U16 => {
                         let tx = audio_tx.clone();
                         let stats = Arc::clone(&stats_clone);
+                        let mut downmixer = StereoSmartDownmixer::new();
                         device.build_input_stream(
                             &config,
                             move |data: &[u16], _: &cpal::InputCallbackInfo| {
-                                push_downmixed_u16(data, channels, &tx, &stats);
+                                push_downmixed_u16(data, channels, &tx, &stats, &mut downmixer);
                             },
                             err_fn,
                             None,
@@ -217,6 +221,7 @@ fn push_downmixed_f32(
     channels: usize,
     tx: &Sender<AudioBlock>,
     stats: &AudioBufferStats,
+    downmixer: &mut StereoSmartDownmixer,
 ) {
     if channels == 0 {
         return;
@@ -233,6 +238,11 @@ fn push_downmixed_f32(
         if channels == 1 {
             for i in 0..chunk_frames {
                 block.data[i] = data[frame_idx + i].clamp(-1.0, 1.0);
+            }
+        } else if channels == 2 {
+            for i in 0..chunk_frames {
+                let start = (frame_idx + i) * 2;
+                block.data[i] = downmixer.downmix_stereo_sample(data[start], data[start + 1]);
             }
         } else {
             for i in 0..chunk_frames {
@@ -261,6 +271,7 @@ fn push_downmixed_i16(
     channels: usize,
     tx: &Sender<AudioBlock>,
     stats: &AudioBufferStats,
+    downmixer: &mut StereoSmartDownmixer,
 ) {
     if channels == 0 {
         return;
@@ -278,6 +289,14 @@ fn push_downmixed_i16(
         if channels == 1 {
             for i in 0..chunk_frames {
                 block.data[i] = (data[frame_idx + i] as f32 * scale).clamp(-1.0, 1.0);
+            }
+        } else if channels == 2 {
+            for i in 0..chunk_frames {
+                let start = (frame_idx + i) * 2;
+                block.data[i] = downmixer.downmix_stereo_sample(
+                    data[start] as f32 * scale,
+                    data[start + 1] as f32 * scale,
+                );
             }
         } else {
             for i in 0..chunk_frames {
@@ -306,6 +325,7 @@ fn push_downmixed_u16(
     channels: usize,
     tx: &Sender<AudioBlock>,
     stats: &AudioBufferStats,
+    downmixer: &mut StereoSmartDownmixer,
 ) {
     if channels == 0 {
         return;
@@ -320,11 +340,21 @@ fn push_downmixed_u16(
         let mut block = AudioBlock::new();
         let chunk_frames = (total_frames - frame_idx).min(AUDIO_CHUNK_CAPACITY);
 
-        for i in 0..chunk_frames {
-            let start = (frame_idx + i) * channels;
-            let frame = &data[start..start + channels];
-            let sum: f32 = frame.iter().map(|&s| (s as f32 - 32768.0) * scale).sum();
-            block.data[i] = (sum / ch_f32).clamp(-1.0, 1.0);
+        if channels == 2 {
+            for i in 0..chunk_frames {
+                let start = (frame_idx + i) * 2;
+                block.data[i] = downmixer.downmix_stereo_sample(
+                    (data[start] as f32 - 32768.0) * scale,
+                    (data[start + 1] as f32 - 32768.0) * scale,
+                );
+            }
+        } else {
+            for i in 0..chunk_frames {
+                let start = (frame_idx + i) * channels;
+                let frame = &data[start..start + channels];
+                let sum: f32 = frame.iter().map(|&s| (s as f32 - 32768.0) * scale).sum();
+                block.data[i] = (sum / ch_f32).clamp(-1.0, 1.0);
+            }
         }
 
         block.len = chunk_frames;
@@ -352,9 +382,13 @@ fn run_capture_processing_loop(
             return;
         }
     };
+    let mut conditioner = AudioConditioner::new(16_000);
 
     let mut last_level_emit = Instant::now();
     let level_emit_interval = Duration::from_millis(50);
+    let mut heard_speech = false;
+    let mut last_speech_at = Instant::now();
+    let mut auto_stop_dispatched = false;
 
     while is_running.load(Ordering::Relaxed) {
         match rx.recv_timeout(Duration::from_millis(100)) {
@@ -364,25 +398,56 @@ fn run_capture_processing_loop(
                 }
                 let raw_mono_slice = &block.data[..block.len];
 
-                if last_level_emit.elapsed() >= level_emit_interval {
-                    let (rms, peak, db) = calculate_rms_and_peak(raw_mono_slice);
-                    let is_speech = rms > 0.003 || db > -52.0;
-                    let _ = app.emit(
-                        "audio://level",
-                        AudioLevelPayload {
-                            rms,
-                            peak,
-                            db,
-                            is_speech,
-                        },
-                    );
-                    last_level_emit = Instant::now();
-                }
-
                 match resampler.process(raw_mono_slice) {
-                    Ok(resampled_16k) => {
+                    Ok(mut resampled_16k) => {
                         if !resampled_16k.is_empty() {
+                            conditioner.process_in_place(&mut resampled_16k);
+                            let (rms, peak, db) = calculate_rms_and_peak(&resampled_16k);
+                            let vocal_cfg = asr_engine.vocal_mode_config();
+                            // Scale adaptive threshold from user's VAD sensitivity slider (0.2..0.8)
+                            let sensitivity_factor =
+                                1.6 + vocal_cfg.vad_threshold.clamp(0.2, 0.8) * 3.0;
+                            let dynamic_speech_thresh =
+                                (conditioner.noise_floor_rms() * sensitivity_factor).max(0.003);
+                            let is_speech = rms > dynamic_speech_thresh || db > -48.0;
+
+                            if is_speech {
+                                heard_speech = true;
+                                last_speech_at = Instant::now();
+                            }
+
+                            if last_level_emit.elapsed() >= level_emit_interval {
+                                let _ = app.emit(
+                                    "audio://level",
+                                    AudioLevelPayload {
+                                        rms,
+                                        peak,
+                                        db,
+                                        is_speech,
+                                    },
+                                );
+                                last_level_emit = Instant::now();
+                            }
+
                             asr_engine.feed_audio(resampled_16k);
+
+                            if !auto_stop_dispatched
+                                && vocal_cfg.auto_stop_on_silence
+                                && heard_speech
+                                && asr_engine.active_origin()
+                                    == Some(crate::asr::SessionOrigin::QuickDictation)
+                                && last_speech_at.elapsed().as_secs_f32()
+                                    >= vocal_cfg.silence_timeout.clamp(1.0, 10.0)
+                            {
+                                auto_stop_dispatched = true;
+                                let app_stop = app.clone();
+                                std::thread::spawn(move || {
+                                    use tauri::Manager;
+                                    if let Some(sm) = app_stop.try_state::<Arc<crate::shortcuts::manager::ShortcutManager>>() {
+                                        sm.trigger_stop(&app_stop);
+                                    }
+                                });
+                            }
                         }
                     }
                     Err(e) => {
@@ -397,8 +462,9 @@ fn run_capture_processing_loop(
         }
     }
 
-    if let Ok(flushed) = resampler.flush() {
+    if let Ok(mut flushed) = resampler.flush() {
         if !flushed.is_empty() {
+            conditioner.process_in_place(&mut flushed);
             asr_engine.feed_audio(flushed);
         }
     }

@@ -69,7 +69,7 @@ impl ShortcutManager {
             self.stop_quick_dictation(app);
         } else {
             self.state_machine.write().on_press();
-            self.start_quick_dictation(app);
+            self.start_quick_dictation(app, false);
         }
     }
 
@@ -97,7 +97,7 @@ impl ShortcutManager {
         }
 
         self.state_machine.write().on_press();
-        self.start_quick_dictation(app);
+        self.start_quick_dictation(app, true);
     }
 
     pub fn trigger_stop(&self, app: &AppHandle) {
@@ -171,7 +171,7 @@ impl ShortcutManager {
                 } else {
                     // In any other state, pressing shortcut opens modal and begins listening
                     self.state_machine.write().on_press();
-                    self.start_quick_dictation(app);
+                    self.start_quick_dictation(app, false);
                 }
             }
             ShortcutState::Released => {
@@ -180,7 +180,7 @@ impl ShortcutManager {
         }
     }
 
-    fn start_quick_dictation(&self, app: &AppHandle) {
+    fn start_quick_dictation(&self, app: &AppHandle, from_wake_word: bool) {
         let asr_engine = app.state::<Arc<AsrEngine>>();
         let audio_capture = app.state::<Arc<AudioCapture>>();
 
@@ -255,6 +255,9 @@ impl ShortcutManager {
 
         // 7. Notify state machine and UI
         self.state_machine.write().on_started();
+        if from_wake_word && asr_engine.vocal_mode_config().sound_feedback {
+            let _ = app.emit("quick-dictation://wake-chime", ());
+        }
         let _ = app.emit("quick-dictation://started", session_id);
     }
 

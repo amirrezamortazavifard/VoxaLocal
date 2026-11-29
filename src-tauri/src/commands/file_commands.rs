@@ -12,6 +12,7 @@ use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
 use tauri::{AppHandle, Emitter};
 
+use crate::asr::dictionary::apply_custom_dictionary;
 use crate::asr::events::WordItem;
 use crate::asr::model_manager::ModelManager;
 use crate::audio::resampler::AudioResampler;
@@ -473,6 +474,7 @@ pub fn start_file_transcription_job(
     app: AppHandle,
     model_manager: Arc<ModelManager>,
     file_manager: Arc<FileTranscriptionManager>,
+    custom_dictionary: Vec<String>,
     file_path: &Path,
     language_mode: &str,
     beam_width: usize,
@@ -565,7 +567,8 @@ pub fn start_file_transcription_job(
                 1.0
             };
 
-            let new_words: Vec<WordItem> = piece.into_iter().map(WordItem::from).collect();
+            let raw_words: Vec<WordItem> = piece.into_iter().map(WordItem::from).collect();
+            let new_words = apply_custom_dictionary(raw_words, &custom_dictionary);
             all_words.extend(new_words.clone());
 
             let _ = app.emit(

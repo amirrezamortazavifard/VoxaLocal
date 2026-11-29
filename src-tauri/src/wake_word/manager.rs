@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -7,9 +8,12 @@ use std::time::Duration;
 use crossbeam_channel::{bounded, select, Receiver, Sender};
 use parking_lot::RwLock;
 
+use crate::audio::buffer::calculate_rms_and_peak;
+use crate::audio::conditioning::AudioConditioner;
+
 use super::capture::open_standby_mic_stream;
 use super::detector::{SherpaKwsDetector, WakeWordDetector, WakeWordModelPaths};
-use super::settings::VoiceActivationSettings;
+use super::settings::{VoiceActivationSettings, WakeSensitivity};
 use super::state::{VoiceActivationState, VoiceActivationStatusPayload};
 
 pub const VOICE_ACTIVATION_STATUS_EVENT: &str = "voice-activation://status";
@@ -22,6 +26,7 @@ pub struct StandbyControl {
     pub device_name: Option<String>,
     pub app_data_dir: Option<PathBuf>,
     pub resource_dir: Option<PathBuf>,
+    pub sensitivity: WakeSensitivity,
     pub on_listening: Box<dyn FnOnce() + Send>,
     pub on_detected: Box<dyn FnOnce(String) -> bool + Send>,
 }
@@ -48,17 +53,26 @@ impl StandbyBackend for ProductionStandbyBackend {
     }
 
     fn run(&self, control: StandbyControl) -> Result<(), String> {
+        const PRE_ROLL_FRAMES: usize = 15; // ~600 ms of 40 ms frames
+        const HANGOVER_FRAMES: usize = 65; // ~2.6 s active window after speech onset
+        const SILENCE_RESET_FRAMES: usize = 75; // ~3.0 s quiet after hangover -> reset stream
+
         let paths = WakeWordModelPaths::resolve(
             control.app_data_dir.as_deref(),
             control.resource_dir.as_deref(),
         )?;
-        let mut detector = SherpaKwsDetector::from_paths_default(&paths)?;
+        let mut detector =
+            SherpaKwsDetector::from_paths_with_sensitivity(&paths, control.sensitivity)?;
         let mut mic = open_standby_mic_stream(control.device_name.as_deref())?;
+        let mut conditioner = AudioConditioner::new(16_000);
 
         (control.on_listening)();
 
         let mut on_detected = Some(control.on_detected);
         let mut result = Ok(());
+        let mut pre_roll: VecDeque<Vec<f32>> = VecDeque::with_capacity(PRE_ROLL_FRAMES + 1);
+        let mut hangover_remaining: usize = 0;
+        let mut quiet_frames: usize = 0;
 
         loop {
             select! {
@@ -69,8 +83,42 @@ impl StandbyBackend for ProductionStandbyBackend {
                     match msg {
                         Ok(block) => {
                             match mic.resampler.process(&block.data[..block.len]) {
-                                Ok(pcm_16k) => {
-                                    if !pcm_16k.is_empty() {
+                                Ok(mut pcm_16k) => {
+                                    if pcm_16k.is_empty() {
+                                        continue;
+                                    }
+
+                                    conditioner.process_in_place(&mut pcm_16k);
+                                    let (rms, _, _) = calculate_rms_and_peak(&pcm_16k);
+                                    let speech_gate_thresh = (conditioner.noise_floor_rms() * 2.0).max(0.0022);
+                                    let is_vocal = rms >= speech_gate_thresh;
+
+                                    let was_awake = hangover_remaining > 0;
+                                    if is_vocal {
+                                        hangover_remaining = HANGOVER_FRAMES;
+                                        quiet_frames = 0;
+                                    } else if hangover_remaining > 0 {
+                                        hangover_remaining -= 1;
+                                    } else {
+                                        quiet_frames += 1;
+                                        if quiet_frames == SILENCE_RESET_FRAMES {
+                                            detector.reset();
+                                        }
+                                    }
+
+                                    if hangover_remaining > 0 {
+                                        if !was_awake {
+                                            // Flush 600ms pre-roll frames first so the "Hey" onset is never clipped.
+                                            while let Some(prev_frame) = pre_roll.pop_front() {
+                                                if let Some(keyword) = detector.accept_samples(&prev_frame) {
+                                                    drop(mic);
+                                                    if let Some(cb) = on_detected.take() {
+                                                        let _ = cb(keyword);
+                                                    }
+                                                    return Ok(());
+                                                }
+                                            }
+                                        }
                                         if let Some(keyword) = detector.accept_samples(&pcm_16k) {
                                             // Release the standby CPAL stream strictly BEFORE invoking wake handoff.
                                             drop(mic);
@@ -79,6 +127,11 @@ impl StandbyBackend for ProductionStandbyBackend {
                                             }
                                             return Ok(());
                                         }
+                                    } else {
+                                        if pre_roll.len() >= PRE_ROLL_FRAMES {
+                                            pre_roll.pop_front();
+                                        }
+                                        pre_roll.push_back(pcm_16k);
                                     }
                                 }
                                 Err(e) => {
@@ -198,6 +251,7 @@ impl WakeWordService {
             state: self.state(),
             wake_phrase: settings.wake_phrase,
             mode: settings.mode,
+            sensitivity: settings.sensitivity,
             error_message: self.last_error.read().clone(),
             model_ready: ready,
         }
@@ -214,6 +268,7 @@ impl WakeWordService {
             .lock()
             .map_err(|_| "Lifecycle lock poisoned".to_string())?;
 
+        let prev_sensitivity = self.settings.read().sensitivity;
         *self.settings.write() = validated.clone();
         if !validated.enabled {
             self.stop_worker_locked();
@@ -227,6 +282,10 @@ impl WakeWordService {
             *self.last_error.write() = None;
             self.set_state_and_emit(VoiceActivationState::PausedForRecording);
             return Ok(validated);
+        }
+
+        if prev_sensitivity != validated.sensitivity {
+            self.stop_worker_locked();
         }
 
         if let Err(e) = self.start_listening_locked() {
@@ -361,6 +420,7 @@ impl WakeWordService {
         let service_for_worker = Arc::clone(self);
         let backend = Arc::clone(&self.backend);
         let device_name = self.device_name.read().clone();
+        let sensitivity = self.settings.read().sensitivity;
 
         let join_handle = std::thread::Builder::new()
             .name("wake-word-standby".to_string())
@@ -374,6 +434,7 @@ impl WakeWordService {
                     device_name,
                     app_data_dir: data_dir,
                     resource_dir: res_dir,
+                    sensitivity,
                     on_listening: Box::new(move || {
                         let _ = svc_listening.state.compare_exchange(
                             VoiceActivationState::Starting.as_u8(),

@@ -40,9 +40,53 @@ impl Default for RecognitionSettings {
     }
 }
 
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VocalModeConfig {
+    #[serde(default = "default_vad_threshold")]
+    pub vad_threshold: f32,
+    #[serde(default = "default_silence_timeout")]
+    pub silence_timeout: f32,
+    #[serde(default = "default_sound_feedback")]
+    pub sound_feedback: bool,
+    #[serde(default)]
+    pub auto_stop_on_silence: bool,
+}
+
+fn default_vad_threshold() -> f32 {
+    0.5
+}
+
+fn default_silence_timeout() -> f32 {
+    3.0
+}
+
+fn default_sound_feedback() -> bool {
+    true
+}
+
+impl Default for VocalModeConfig {
+    fn default() -> Self {
+        Self {
+            vad_threshold: 0.5,
+            silence_timeout: 3.0,
+            sound_feedback: true,
+            auto_stop_on_silence: false,
+        }
+    }
+}
+
+impl VocalModeConfig {
+    pub fn from_persisted_json(raw: &str) -> Self {
+        serde_json::from_str::<VocalModeConfig>(raw).unwrap_or_default()
+    }
+}
+
 pub struct AsrEngine {
     model_manager: Arc<ModelManager>,
     settings: Arc<RwLock<RecognitionSettings>>,
+    vocal_mode: Arc<RwLock<VocalModeConfig>>,
+    custom_dictionary: Arc<RwLock<Vec<String>>>,
     active_session: Arc<RwLock<Option<ActiveSession>>>,
 }
 
@@ -51,12 +95,35 @@ impl AsrEngine {
         Self {
             model_manager,
             settings: Arc::new(RwLock::new(RecognitionSettings::default())),
+            vocal_mode: Arc::new(RwLock::new(VocalModeConfig::default())),
+            custom_dictionary: Arc::new(RwLock::new(Vec::new())),
             active_session: Arc::new(RwLock::new(None)),
         }
     }
 
     pub fn settings(&self) -> RecognitionSettings {
         self.settings.read().clone()
+    }
+
+    pub fn vocal_mode_config(&self) -> VocalModeConfig {
+        self.vocal_mode.read().clone()
+    }
+
+    pub fn update_vocal_mode_config(&self, cfg: VocalModeConfig) {
+        *self.vocal_mode.write() = VocalModeConfig {
+            vad_threshold: cfg.vad_threshold.clamp(0.2, 0.8),
+            silence_timeout: cfg.silence_timeout.clamp(1.0, 10.0),
+            sound_feedback: cfg.sound_feedback,
+            auto_stop_on_silence: cfg.auto_stop_on_silence,
+        };
+    }
+
+    pub fn custom_dictionary(&self) -> Vec<String> {
+        self.custom_dictionary.read().clone()
+    }
+
+    pub fn update_custom_dictionary(&self, words: Vec<String>) {
+        *self.custom_dictionary.write() = words;
     }
 
     pub fn update_settings(
@@ -116,6 +183,7 @@ impl AsrEngine {
         let (tx, rx) = bounded::<SessionCommand>(256);
 
         let settings = self.settings.read().clone();
+        let dictionary = Arc::clone(&self.custom_dictionary);
 
         let handle = spawn_session_worker(
             app,
@@ -123,6 +191,7 @@ impl AsrEngine {
             models,
             settings.language_mode,
             settings.beam_width,
+            dictionary,
             rx,
         );
 

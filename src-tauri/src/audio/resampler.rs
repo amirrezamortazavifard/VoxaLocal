@@ -8,7 +8,8 @@ pub struct AudioResampler {
     target_rate: u32,
     r: f64,
     t: f64,
-    p: f32,
+    p2: f32,
+    p1: f32,
     q: f32,
     out_buffer: Vec<f32>,
 }
@@ -25,7 +26,8 @@ impl AudioResampler {
             target_rate,
             r,
             t: 0.0,
-            p: 0.0,
+            p2: 0.0,
+            p1: 0.0,
             q: 0.0,
             out_buffer: Vec::with_capacity(1280),
         })
@@ -50,13 +52,25 @@ impl AudioResampler {
         let n = input.len();
         let mut x = Vec::with_capacity(n);
 
-        // 3-tap moving average anti-aliasing filter when downsampling (r >= 2.0)
+        // 5-tap Hamming-windowed anti-aliasing low-pass FIR when downsampling (r >= 2.0)
         if r >= 2.0 {
             for j in 0..n {
-                let a = if j > 0 { input[j - 1] } else { self.p };
-                let b = input[j];
-                let d = if j + 1 < n { input[j + 1] } else { input[j] };
-                x.push((a + b + d) / 3.0);
+                let s_m2 = if j >= 2 {
+                    input[j - 2]
+                } else if j == 1 {
+                    self.p1
+                } else {
+                    self.p2
+                };
+                let s_m1 = if j >= 1 { input[j - 1] } else { self.p1 };
+                let s_0 = input[j];
+                let s_p1 = if j + 1 < n {
+                    input[j + 1]
+                } else {
+                    input[n - 1]
+                };
+                let s_p2 = if j + 2 < n { input[j + 2] } else { s_p1 };
+                x.push(0.06 * s_m2 + 0.24 * s_m1 + 0.40 * s_0 + 0.24 * s_p1 + 0.06 * s_p2);
             }
         } else {
             x.extend_from_slice(input);
@@ -78,7 +92,8 @@ impl AudioResampler {
         }
 
         self.t = t - (n as f64);
-        self.p = input[n - 1];
+        self.p2 = if n >= 2 { input[n - 2] } else { self.p1 };
+        self.p1 = input[n - 1];
         self.q = x[n - 1];
 
         // Emit chunks of 640 samples (40ms) immediately to feed tinyasr frame-by-frame
@@ -94,7 +109,8 @@ impl AudioResampler {
     pub fn flush(&mut self) -> Result<Vec<f32>, String> {
         let remaining = std::mem::take(&mut self.out_buffer);
         self.t = 0.0;
-        self.p = 0.0;
+        self.p2 = 0.0;
+        self.p1 = 0.0;
         self.q = 0.0;
         Ok(remaining)
     }

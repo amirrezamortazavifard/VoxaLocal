@@ -16,6 +16,31 @@ impl Default for VoiceActivationMode {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum WakeSensitivity {
+    Low,
+    Balanced,
+    High,
+}
+
+impl Default for WakeSensitivity {
+    fn default() -> Self {
+        Self::Balanced
+    }
+}
+
+impl WakeSensitivity {
+    /// Returns `(keywords_score, keywords_threshold)` tuned for GigaSpeech 3.3M Zipformer KWS.
+    pub fn kws_params(self) -> (f32, f32) {
+        match self {
+            Self::Low => (2.0, 0.22),
+            Self::Balanced => (2.6, 0.14),
+            Self::High => (3.0, 0.10),
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct VoiceActivationSettings {
@@ -25,6 +50,8 @@ pub struct VoiceActivationSettings {
     pub wake_phrase: String,
     #[serde(default)]
     pub mode: VoiceActivationMode,
+    #[serde(default)]
+    pub sensitivity: WakeSensitivity,
 }
 
 fn default_wake_phrase() -> String {
@@ -37,6 +64,7 @@ impl Default for VoiceActivationSettings {
             enabled: false,
             wake_phrase: default_wake_phrase(),
             mode: VoiceActivationMode::WakeOnly,
+            sensitivity: WakeSensitivity::Balanced,
         }
     }
 }
@@ -68,6 +96,7 @@ impl VoiceActivationSettings {
             enabled: self.enabled,
             wake_phrase: DEFAULT_WAKE_PHRASE_ID.to_string(),
             mode: VoiceActivationMode::WakeOnly,
+            sensitivity: self.sensitivity,
         })
     }
 

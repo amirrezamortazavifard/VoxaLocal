@@ -1,6 +1,7 @@
 use cpal::traits::{DeviceTrait, StreamTrait};
 use crossbeam_channel::{bounded, Sender};
 
+use crate::audio::conditioning::StereoSmartDownmixer;
 use crate::audio::devices::get_input_device;
 use crate::audio::resampler::AudioResampler;
 
@@ -41,30 +42,39 @@ pub fn open_standby_mic_stream(device_name: Option<&str>) -> Result<StandbyMicSt
 
     let cpal_config: cpal::StreamConfig = config.into();
     let stream = match sample_format {
-        cpal::SampleFormat::F32 => device.build_input_stream(
-            &cpal_config,
-            move |data: &[f32], _: &cpal::InputCallbackInfo| {
-                push_downmixed_f32(data, channels, &tx);
-            },
-            err_fn,
-            None,
-        ),
-        cpal::SampleFormat::I16 => device.build_input_stream(
-            &cpal_config,
-            move |data: &[i16], _: &cpal::InputCallbackInfo| {
-                push_downmixed_i16(data, channels, &tx);
-            },
-            err_fn,
-            None,
-        ),
-        cpal::SampleFormat::U16 => device.build_input_stream(
-            &cpal_config,
-            move |data: &[u16], _: &cpal::InputCallbackInfo| {
-                push_downmixed_u16(data, channels, &tx);
-            },
-            err_fn,
-            None,
-        ),
+        cpal::SampleFormat::F32 => {
+            let mut downmixer = StereoSmartDownmixer::new();
+            device.build_input_stream(
+                &cpal_config,
+                move |data: &[f32], _: &cpal::InputCallbackInfo| {
+                    push_downmixed_f32(data, channels, &tx, &mut downmixer);
+                },
+                err_fn,
+                None,
+            )
+        }
+        cpal::SampleFormat::I16 => {
+            let mut downmixer = StereoSmartDownmixer::new();
+            device.build_input_stream(
+                &cpal_config,
+                move |data: &[i16], _: &cpal::InputCallbackInfo| {
+                    push_downmixed_i16(data, channels, &tx, &mut downmixer);
+                },
+                err_fn,
+                None,
+            )
+        }
+        cpal::SampleFormat::U16 => {
+            let mut downmixer = StereoSmartDownmixer::new();
+            device.build_input_stream(
+                &cpal_config,
+                move |data: &[u16], _: &cpal::InputCallbackInfo| {
+                    push_downmixed_u16(data, channels, &tx, &mut downmixer);
+                },
+                err_fn,
+                None,
+            )
+        }
         other => {
             return Err(format!(
                 "Unsupported sample format for wake word standby: {other:?}"
@@ -84,12 +94,21 @@ pub fn open_standby_mic_stream(device_name: Option<&str>) -> Result<StandbyMicSt
     })
 }
 
-fn push_downmixed_f32(data: &[f32], channels: usize, tx: &Sender<StandbyAudioBlock>) {
+fn push_downmixed_f32(
+    data: &[f32],
+    channels: usize,
+    tx: &Sender<StandbyAudioBlock>,
+    downmixer: &mut StereoSmartDownmixer,
+) {
     let mut block = StandbyAudioBlock::new();
     let ch = channels.max(1);
     for frame in data.chunks(ch) {
-        let sum: f32 = frame.iter().copied().sum();
-        block.data[block.len] = sum / ch as f32;
+        block.data[block.len] = if ch == 2 && frame.len() == 2 {
+            downmixer.downmix_stereo_sample(frame[0], frame[1])
+        } else {
+            let sum: f32 = frame.iter().copied().sum();
+            (sum / ch as f32).clamp(-1.0, 1.0)
+        };
         block.len += 1;
         if block.len == STANDBY_CHUNK_CAPACITY {
             let _ = tx.try_send(block);
@@ -101,12 +120,21 @@ fn push_downmixed_f32(data: &[f32], channels: usize, tx: &Sender<StandbyAudioBlo
     }
 }
 
-fn push_downmixed_i16(data: &[i16], channels: usize, tx: &Sender<StandbyAudioBlock>) {
+fn push_downmixed_i16(
+    data: &[i16],
+    channels: usize,
+    tx: &Sender<StandbyAudioBlock>,
+    downmixer: &mut StereoSmartDownmixer,
+) {
     let mut block = StandbyAudioBlock::new();
     let ch = channels.max(1);
     for frame in data.chunks(ch) {
-        let sum: f32 = frame.iter().map(|&s| s as f32 / 32768.0).sum();
-        block.data[block.len] = sum / ch as f32;
+        block.data[block.len] = if ch == 2 && frame.len() == 2 {
+            downmixer.downmix_stereo_sample(frame[0] as f32 / 32768.0, frame[1] as f32 / 32768.0)
+        } else {
+            let sum: f32 = frame.iter().map(|&s| s as f32 / 32768.0).sum();
+            (sum / ch as f32).clamp(-1.0, 1.0)
+        };
         block.len += 1;
         if block.len == STANDBY_CHUNK_CAPACITY {
             let _ = tx.try_send(block);
@@ -118,12 +146,24 @@ fn push_downmixed_i16(data: &[i16], channels: usize, tx: &Sender<StandbyAudioBlo
     }
 }
 
-fn push_downmixed_u16(data: &[u16], channels: usize, tx: &Sender<StandbyAudioBlock>) {
+fn push_downmixed_u16(
+    data: &[u16],
+    channels: usize,
+    tx: &Sender<StandbyAudioBlock>,
+    downmixer: &mut StereoSmartDownmixer,
+) {
     let mut block = StandbyAudioBlock::new();
     let ch = channels.max(1);
     for frame in data.chunks(ch) {
-        let sum: f32 = frame.iter().map(|&s| (s as f32 - 32768.0) / 32768.0).sum();
-        block.data[block.len] = sum / ch as f32;
+        block.data[block.len] = if ch == 2 && frame.len() == 2 {
+            downmixer.downmix_stereo_sample(
+                (frame[0] as f32 - 32768.0) / 32768.0,
+                (frame[1] as f32 - 32768.0) / 32768.0,
+            )
+        } else {
+            let sum: f32 = frame.iter().map(|&s| (s as f32 - 32768.0) / 32768.0).sum();
+            (sum / ch as f32).clamp(-1.0, 1.0)
+        };
         block.len += 1;
         if block.len == STANDBY_CHUNK_CAPACITY {
             let _ = tx.try_send(block);

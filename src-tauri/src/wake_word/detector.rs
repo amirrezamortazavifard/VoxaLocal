@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use sherpa_onnx::{KeywordSpotter, KeywordSpotterConfig, OnlineStream};
 
+use super::settings::WakeSensitivity;
+
 pub trait WakeWordDetector: Send {
     fn accept_samples(&mut self, samples_16k: &[f32]) -> Option<String>;
     fn reset(&mut self);
@@ -223,7 +225,15 @@ impl SherpaKwsDetector {
     }
 
     pub fn from_paths_default(paths: &WakeWordModelPaths) -> Result<Self, String> {
-        Self::from_paths(paths, 2.6, 0.14)
+        Self::from_paths_with_sensitivity(paths, WakeSensitivity::Balanced)
+    }
+
+    pub fn from_paths_with_sensitivity(
+        paths: &WakeWordModelPaths,
+        sensitivity: WakeSensitivity,
+    ) -> Result<Self, String> {
+        let (score, threshold) = sensitivity.kws_params();
+        Self::from_paths(paths, score, threshold)
     }
 
     pub fn create_stream_with_keywords(&self, keywords: &str) -> OnlineStream {

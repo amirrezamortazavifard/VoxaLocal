@@ -1,8 +1,10 @@
 use crossbeam_channel::{Receiver, Sender};
+use parking_lot::RwLock;
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use tauri::{AppHandle, Emitter};
 
+use crate::asr::dictionary::apply_custom_dictionary;
 use crate::asr::events::{
     CommitEventPayload, EouEventPayload, LanguageEventPayload, PartialEventPayload,
     StatusEventPayload, WordItem,
@@ -27,6 +29,7 @@ pub fn spawn_session_worker(
     models: Arc<tinyasr::Models>,
     language_mode: String,
     beam_width: usize,
+    custom_dictionary: Arc<RwLock<Vec<String>>>,
     command_receiver: Receiver<SessionCommand>,
 ) -> JoinHandle<()> {
     thread::Builder::new()
@@ -67,7 +70,8 @@ pub fn spawn_session_worker(
                             continue;
                         }
                         let events = session.push(&pcm_chunk);
-                        dispatch_events(&app, &session_id, events, &mut last_committed_end);
+                        let dict_snapshot = custom_dictionary.read().clone();
+                        dispatch_events(&app, &session_id, events, &dict_snapshot, &mut last_committed_end);
                     }
                     SessionCommand::Finish => {
                         log::info!("[ASR Worker {session_id}] Finish command received, finalizing remaining audio");
@@ -78,7 +82,8 @@ pub fn spawn_session_worker(
                         });
 
                         let events = session.finish();
-                        dispatch_events(&app, &session_id, events, &mut last_committed_end);
+                        let dict_snapshot = custom_dictionary.read().clone();
+                        dispatch_events(&app, &session_id, events, &dict_snapshot, &mut last_committed_end);
                         break;
                     }
                     SessionCommand::Cancel => {
@@ -104,6 +109,7 @@ fn dispatch_events(
     app: &AppHandle,
     session_id: &str,
     events: Vec<tinyasr::Event>,
+    dictionary: &[String],
     last_committed_end: &mut f32,
 ) {
     for event in events {
@@ -130,11 +136,12 @@ fn dispatch_events(
                 );
             }
             tinyasr::Event::Commit(words) => {
-                let valid_words: Vec<WordItem> = words
+                let raw_valid: Vec<WordItem> = words
                     .into_iter()
                     .map(WordItem::from)
                     .filter(|w| *last_committed_end < 0.0 || w.start >= *last_committed_end - 0.05)
                     .collect();
+                let valid_words = apply_custom_dictionary(raw_valid, dictionary);
 
                 if !valid_words.is_empty() {
                     if let Some(last) = valid_words.last() {

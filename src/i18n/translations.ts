@@ -246,6 +246,12 @@ export const translations = {
     vaStatusError: 'خطا',
     vaModelReady: 'مدل آماده است',
     vaModelMissing: 'مدل یافت نشد (کلید میانبر فعال است)',
+    vaSensitivityLabel: 'حساسیت تشخیص:',
+    vaSensLow: 'کم',
+    vaSensBalanced: 'متعادل',
+    vaSensHigh: 'زیاد',
+    vaSoundFeedbackLabel: 'پخش زنگ کوتاه هنگام تشخیص «Hey Voxa»',
+    vaAutoStopSilenceLabel: 'توقف خودکار دیکته سریع در سکوت',
   },
   en: {
     // Brand & Header
@@ -492,5 +498,11 @@ export const translations = {
     vaStatusError: 'Error',
     vaModelReady: 'KWS Model Ready',
     vaModelMissing: 'KWS Model Missing (Hotkeys Active)',
+    vaSensitivityLabel: 'Sensitivity:',
+    vaSensLow: 'Low',
+    vaSensBalanced: 'Balanced',
+    vaSensHigh: 'High',
+    vaSoundFeedbackLabel: 'Play subtle confirmation chime on "Hey Voxa"',
+    vaAutoStopSilenceLabel: 'Auto-stop Quick Dictation on silence',
   },
 };

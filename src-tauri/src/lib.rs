@@ -102,6 +102,17 @@ pub fn run() {
                 }
 
                 let asr_engine = Arc::new(AsrEngine::new(Arc::clone(&model_manager)));
+                if let Ok(Some(raw_rec)) = settings_repo.get("recognition_settings") {
+                    if let Ok(saved_rec) = serde_json::from_str::<crate::asr::RecognitionSettings>(&raw_rec) {
+                        let _ = asr_engine.update_settings(saved_rec);
+                    }
+                }
+                if let Ok(Some(raw_dict)) = settings_repo.get("custom_dictionary") {
+                    asr_engine.update_custom_dictionary(crate::asr::parse_dictionary_json(&raw_dict));
+                }
+                if let Ok(Some(raw_vocal)) = settings_repo.get("vocal_mode_config") {
+                    asr_engine.update_vocal_mode_config(crate::asr::VocalModeConfig::from_persisted_json(&raw_vocal));
+                }
                 let audio_capture = Arc::new(AudioCapture::new());
                 let file_transcription_manager = Arc::new(crate::commands::file_commands::FileTranscriptionManager::default());
                 let updater_state = Arc::new(crate::system::updater::UpdaterState::new(app_data_dir.clone()));

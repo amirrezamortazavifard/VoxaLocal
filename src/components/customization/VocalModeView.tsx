@@ -7,6 +7,7 @@ import {
   VoiceActivationSettings,
   VoiceActivationState,
   VoiceActivationStatusPayload,
+  WakeSensitivity,
 } from '../../types/asr';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -16,18 +17,21 @@ export const VocalModeView: React.FC = () => {
   const [vadThreshold, setVadThreshold] = useState(0.5);
   const [silenceTimeout, setSilenceTimeout] = useState(3.0);
   const [soundFeedback, setSoundFeedback] = useState(true);
+  const [autoStopOnSilence, setAutoStopOnSilence] = useState(false);
   const [savedFeedback, setSavedFeedback] = useState(false);
 
   const [vaSettings, setVaSettings] = useState<VoiceActivationSettings>({
     enabled: false,
     wakePhrase: 'hey_voxa',
     mode: 'wake_only',
+    sensitivity: 'balanced',
   });
   const [vaStatus, setVaStatus] = useState<VoiceActivationStatusPayload>({
     enabled: false,
     state: 'disabled',
     wakePhrase: 'hey_voxa',
     mode: 'wake_only',
+    sensitivity: 'balanced',
     errorMessage: null,
     modelReady: false,
   });
@@ -48,13 +52,14 @@ export const VocalModeView: React.FC = () => {
             if (typeof p.vadThreshold === 'number') setVadThreshold(p.vadThreshold);
             if (typeof p.silenceTimeout === 'number') setSilenceTimeout(p.silenceTimeout);
             if (typeof p.soundFeedback === 'boolean') setSoundFeedback(p.soundFeedback);
+            if (typeof p.autoStopOnSilence === 'boolean') setAutoStopOnSilence(p.autoStopOnSilence);
           } catch { }
         }
       })
       .catch(console.error);
 
     invoke<VoiceActivationSettings>('get_voice_activation_settings')
-      .then((s) => setVaSettings(s))
+      .then((s) => setVaSettings({ ...s, sensitivity: s.sensitivity ?? 'balanced' }))
       .catch(console.error);
 
     invoke<VoiceActivationStatusPayload>('get_voice_activation_status')
@@ -73,14 +78,9 @@ export const VocalModeView: React.FC = () => {
     };
   }, []);
 
-  const handleToggleVoiceActivation = async () => {
+  const updateVaSettings = async (nextSettings: VoiceActivationSettings) => {
     if (vaSaving) return;
     setVaSaving(true);
-    const nextSettings: VoiceActivationSettings = {
-      enabled: !vaSettings.enabled,
-      wakePhrase: 'hey_voxa',
-      mode: 'wake_only',
-    };
     try {
       const updated = await invoke<VoiceActivationSettings>('update_voice_activation_settings', {
         settings: nextSettings,
@@ -89,11 +89,27 @@ export const VocalModeView: React.FC = () => {
       const status = await invoke<VoiceActivationStatusPayload>('get_voice_activation_status');
       setVaStatus(status);
     } catch (err) {
-      console.error('Failed to toggle Voice Activation:', err);
+      console.error('Failed to update Voice Activation:', err);
     } finally {
       setVaSaving(false);
     }
   };
+
+  const handleToggleVoiceActivation = () =>
+    updateVaSettings({
+      enabled: !vaSettings.enabled,
+      wakePhrase: 'hey_voxa',
+      mode: 'wake_only',
+      sensitivity: vaSettings.sensitivity ?? 'balanced',
+    });
+
+  const handleSensitivityChange = (sensitivity: WakeSensitivity) =>
+    updateVaSettings({
+      enabled: vaSettings.enabled,
+      wakePhrase: 'hey_voxa',
+      mode: 'wake_only',
+      sensitivity,
+    });
 
   const renderVaStateLabel = (state: VoiceActivationState) => {
     switch (state) {
@@ -143,6 +159,7 @@ export const VocalModeView: React.FC = () => {
           vadThreshold,
           silenceTimeout,
           soundFeedback,
+          autoStopOnSilence,
         }),
       });
       setSavedFeedback(true);
@@ -274,6 +291,29 @@ export const VocalModeView: React.FC = () => {
           />
         </div>
 
+        {/* Auto-stop & Sound Feedback Toggles */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 text-xs">
+          <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-navy-950/60 border border-white/[0.06] cursor-pointer">
+            <span className="text-slate-300 truncate">{t('vaAutoStopSilenceLabel')}</span>
+            <input
+              type="checkbox"
+              checked={autoStopOnSilence}
+              onChange={(e) => setAutoStopOnSilence(e.target.checked)}
+              className="accent-cyan-400 w-4 h-4 shrink-0 cursor-pointer"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-navy-950/60 border border-white/[0.06] cursor-pointer">
+            <span className="text-slate-300 truncate">{t('vaSoundFeedbackLabel')}</span>
+            <input
+              type="checkbox"
+              checked={soundFeedback}
+              onChange={(e) => setSoundFeedback(e.target.checked)}
+              className="accent-cyan-400 w-4 h-4 shrink-0 cursor-pointer"
+            />
+          </label>
+        </div>
+
         <div className="pt-2 flex justify-end">
           <button
             onClick={() => handleSave(mode)}
@@ -336,14 +376,29 @@ export const VocalModeView: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
           <div className="flex items-center gap-2 text-xs">
-            <span className="text-slate-400 whitespace-nowrap">{t('vaStatusLabel')}</span>
-            <span
-              className={`px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap ${vaBadgeStyle(
-                vaStatus.state,
-              )}`}
-            >
-              {renderVaStateLabel(vaStatus.state)}
-            </span>
+            <span className="text-slate-400 whitespace-nowrap">{t('vaSensitivityLabel')}</span>
+            <div className="inline-flex bg-navy-950/80 p-0.5 rounded-lg border border-white/[0.08]">
+              {(['low', 'balanced', 'high'] as WakeSensitivity[]).map((lvl) => {
+                const active = (vaSettings.sensitivity ?? 'balanced') === lvl;
+                const label =
+                  lvl === 'low' ? t('vaSensLow') : lvl === 'high' ? t('vaSensHigh') : t('vaSensBalanced');
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    disabled={vaSaving}
+                    onClick={() => handleSensitivityChange(lvl)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50 ${
+                      active
+                        ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                        : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           <span
@@ -351,6 +406,17 @@ export const VocalModeView: React.FC = () => {
               }`}
           >
             {vaStatus.modelReady ? t('vaModelReady') : t('vaModelMissing')}
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 text-xs">
+          <span className="text-slate-400 whitespace-nowrap">{t('vaStatusLabel')}</span>
+          <span
+            className={`px-2.5 py-1 rounded-lg border font-medium whitespace-nowrap ${vaBadgeStyle(
+              vaStatus.state,
+            )}`}
+          >
+            {renderVaStateLabel(vaStatus.state)}
           </span>
         </div>
 
