@@ -10,10 +10,16 @@ import {
   Pause,
   AlertCircle,
   RotateCcw,
+  Sparkles,
+  Undo2,
+  Loader2,
 } from 'lucide-react';
 import {
   AudioLevelPayload,
   CommitEventPayload,
+  ExecutionMode,
+  ExecutionModePayload,
+  GeminiSettingsPublic,
   PartialEventPayload,
   WordItem,
 } from '../../types/asr';
@@ -27,7 +33,7 @@ import {
 import { useLanguage } from '../../i18n/LanguageContext';
 
 export const QuickDictationOverlay: React.FC = () => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
 
   const [isRecording, setIsRecording] = useState<boolean>(true);
   const [overlayState, setOverlayState] = useState<'recording' | 'result' | 'pasted' | 'error'>('recording');
@@ -48,6 +54,15 @@ export const QuickDictationOverlay: React.FC = () => {
   const [copied, setCopied] = useState(false);
   const [pasted, setPasted] = useState(false);
   const [waveTick, setWaveTick] = useState(0);
+  const [execMode, setExecMode] = useState<ExecutionMode>('offline');
+  const [hasGeminiKey, setHasGeminiKey] = useState(false);
+  const [autoRefineGemini, setAutoRefineGemini] = useState(true);
+  const [isRefiningGemini, setIsRefiningGemini] = useState(false);
+  const [rawTranscriptBeforeAi, setRawTranscriptBeforeAi] = useState<string | null>(null);
+
+  const execModeRef = useRef<ExecutionMode>('offline');
+  const hasGeminiKeyRef = useRef<boolean>(false);
+  const autoRefineRef = useRef<boolean>(true);
 
   const committedWordsRef = useRef<WordItem[]>([]);
   const openWordsRef = useRef<WordItem[]>([]);
@@ -73,9 +88,39 @@ export const QuickDictationOverlay: React.FC = () => {
     isUserEditingRef.current = isUserEditing;
   }, [isUserEditing]);
 
+  useEffect(() => {
+    execModeRef.current = execMode;
+  }, [execMode]);
+
+  useEffect(() => {
+    hasGeminiKeyRef.current = hasGeminiKey;
+  }, [hasGeminiKey]);
+
+  useEffect(() => {
+    autoRefineRef.current = autoRefineGemini;
+  }, [autoRefineGemini]);
+
+  const refreshExecutionMode = async () => {
+    try {
+      const [modePayload, geminiSettings] = await Promise.all([
+        invoke<ExecutionModePayload>('get_execution_mode'),
+        invoke<GeminiSettingsPublic>('get_gemini_settings'),
+      ]);
+      setExecMode(modePayload.mode);
+      execModeRef.current = modePayload.mode;
+      setHasGeminiKey(modePayload.hasApiKey);
+      hasGeminiKeyRef.current = modePayload.hasApiKey;
+      setAutoRefineGemini(geminiSettings.autoRefineDictation);
+      autoRefineRef.current = geminiSettings.autoRefineDictation;
+    } catch {
+      // Keep default offline mode when backend state is unavailable
+    }
+  };
+
   // Check state on mount
   useEffect(() => {
     startTimeRef.current = Date.now();
+    refreshExecutionMode();
     invoke<string>('get_quick_dictation_state')
       .then((st) => {
         if (st === 'result') {
@@ -126,6 +171,34 @@ export const QuickDictationOverlay: React.FC = () => {
     }
   }, [transcriptText, isUserEditing]);
 
+  const handleRefineWithGemini = async (sourceText?: string) => {
+    const targetText = (sourceText ?? transcriptText ?? textareaRef.current?.value ?? '').trim();
+    if (!targetText || isRefiningGemini) return;
+
+    setIsRefiningGemini(true);
+    setRawTranscriptBeforeAi((prev) => prev ?? targetText);
+    try {
+      const refined = await invoke<string>('enhance_transcript_with_gemini', {
+        text: targetText,
+        preset: null,
+      });
+      if (refined && refined.trim()) {
+        setTranscriptText(refined.trim());
+      }
+    } catch (err) {
+      console.error('Gemini refinement failed:', err);
+    } finally {
+      setIsRefiningGemini(false);
+    }
+  };
+
+  const handleUndoGemini = () => {
+    if (rawTranscriptBeforeAi !== null) {
+      setTranscriptText(rawTranscriptBeforeAi);
+      setRawTranscriptBeforeAi(null);
+    }
+  };
+
   // Listen to IPC events from Rust core
   useEffect(() => {
     const unlistens: Array<() => void> = [];
@@ -139,6 +212,8 @@ export const QuickDictationOverlay: React.FC = () => {
         setTailWords([]);
         tailWordsRef.current = [];
         setTranscriptText('');
+        setRawTranscriptBeforeAi(null);
+        setIsRefiningGemini(false);
         setIsUserEditing(false);
         isUserEditingRef.current = false;
         setErrorMessage(null);
@@ -146,8 +221,18 @@ export const QuickDictationOverlay: React.FC = () => {
         setOverlayState('recording');
         setRecordingSeconds(0);
         startTimeRef.current = Date.now();
+        refreshExecutionMode();
       });
       unlistens.push(uStarted);
+
+      const uModeChanged = await listen<ExecutionModePayload>('execution-mode://changed', (event) => {
+        setExecMode(event.payload.mode);
+        execModeRef.current = event.payload.mode;
+        setHasGeminiKey(event.payload.hasApiKey);
+        hasGeminiKeyRef.current = event.payload.hasApiKey;
+        refreshExecutionMode();
+      });
+      unlistens.push(uModeChanged);
 
       const uWakeChime = await listen('quick-dictation://wake-chime', () => {
         try {
@@ -278,6 +363,15 @@ export const QuickDictationOverlay: React.FC = () => {
               }),
             },
           }).catch(console.error);
+
+          if (
+            !isUserEditingRef.current &&
+            execModeRef.current === 'online' &&
+            hasGeminiKeyRef.current &&
+            autoRefineRef.current
+          ) {
+            handleRefineWithGemini(textToSave);
+          }
         }
       });
       unlistens.push(uFinalized);
@@ -289,6 +383,8 @@ export const QuickDictationOverlay: React.FC = () => {
         openWordsRef.current = [];
         setTailWords([]);
         tailWordsRef.current = [];
+        setRawTranscriptBeforeAi(null);
+        setIsRefiningGemini(false);
       });
       unlistens.push(uDismissed);
 
@@ -395,18 +491,17 @@ export const QuickDictationOverlay: React.FC = () => {
     const pts2: string[] = [];
 
     for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const x = (t * width).toFixed(1);
-      // Gaussian bell centered at 0.5 so peaks rise cleanly inside the glowing center orb
-      const dist = (t - 0.5) * 2.0;
+      const ratio = i / steps;
+      const x = (ratio * width).toFixed(1);
+      const dist = (ratio - 0.5) * 2.0;
       const envelope = Math.exp(-dist * dist * 4.5);
 
       const carrier1 =
-        Math.sin(t * Math.PI * 14 - phase) * 0.65 +
-        Math.sin(t * Math.PI * 24 + phase * 1.4) * 0.35;
+        Math.sin(ratio * Math.PI * 14 - phase) * 0.65 +
+        Math.sin(ratio * Math.PI * 24 + phase * 1.4) * 0.35;
       const carrier2 =
-        Math.sin(t * Math.PI * 10 + phase * 0.8) * 0.6 +
-        Math.cos(t * Math.PI * 18 - phase * 1.1) * 0.4;
+        Math.sin(ratio * Math.PI * 10 + phase * 0.8) * 0.6 +
+        Math.cos(ratio * Math.PI * 18 - phase * 1.1) * 0.4;
 
       const amp1 = 26 * speechEnergy * envelope;
       const amp2 = 16 * speechEnergy * envelope;
@@ -458,6 +553,15 @@ export const QuickDictationOverlay: React.FC = () => {
             </div>
             <span data-tauri-drag-region className="text-[11px] font-semibold text-slate-200 tracking-wide">
               VoxaLocal Dictate
+            </span>
+            <span
+              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[9px] font-semibold border pointer-events-none ${
+                execMode === 'online'
+                  ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
+                  : 'bg-cyan-500/10 border-cyan-400/25 text-cyan-300'
+              }`}
+            >
+              {execMode === 'online' ? 'Gemini' : 'Offline'}
             </span>
           </div>
 
@@ -592,6 +696,12 @@ export const QuickDictationOverlay: React.FC = () => {
 
             {/* 3. Clean Editable Transcript Area */}
             <div className="relative flex-1 min-h-0 my-1 flex flex-col">
+              {isRefiningGemini && (
+                <div className="mb-1 flex items-center justify-center gap-1.5 text-[10px] font-medium text-emerald-300 bg-emerald-500/10 border border-emerald-400/25 rounded-lg py-0.5 px-2 shrink-0">
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                  <span>{t('geminiRefining')}</span>
+                </div>
+              )}
               <textarea
                 ref={textareaRef}
                 value={transcriptText}
@@ -651,6 +761,33 @@ export const QuickDictationOverlay: React.FC = () => {
                 <span className="px-2 py-0.5 text-[10px] font-mono font-semibold text-slate-300 tracking-wider">
                   {language === 'fa' ? 'FA/EN' : 'EN/FA'}
                 </span>
+
+                {/* Gemini Refine / Undo */}
+                {!isRecording && hasGeminiKey && (
+                  rawTranscriptBeforeAi !== null && !isRefiningGemini ? (
+                    <button
+                      onClick={handleUndoGemini}
+                      className="flex items-center space-x-1 space-x-reverse px-2 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-all cursor-pointer"
+                      title={t('geminiUndoRaw')}
+                    >
+                      <Undo2 className="w-3 h-3" />
+                      <span>{t('geminiUndoRaw')}</span>
+                    </button>
+                  ) : (
+                    <button
+                      onClick={() => handleRefineWithGemini()}
+                      disabled={!transcriptText.trim() || isRefiningGemini}
+                      className="flex items-center space-x-1 space-x-reverse px-2 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      title={t('geminiRefineAction')}
+                    >
+                      {isRefiningGemini ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        <Sparkles className="w-3 h-3" />
+                      )}
+                    </button>
+                  )
+                )}
 
                 {/* Copy Button */}
                 <button

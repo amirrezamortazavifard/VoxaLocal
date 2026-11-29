@@ -162,6 +162,7 @@ const MainApp: React.FC = () => {
             onOpenFileTranscribeTab={() => setActiveTab('file_transcribe')}
             onOpenShortcutsTab={() => setActiveTab('shortcuts')}
             onOpenSettingsTab={() => setActiveTab('system')}
+            onOpenLlmTab={() => setActiveTab('llm')}
           />
         )}
 

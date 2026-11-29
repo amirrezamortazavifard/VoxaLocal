@@ -15,8 +15,11 @@ import {
   Sparkles,
   Radio,
   Clock,
+  Undo2,
+  Loader2,
 } from 'lucide-react';
 import {
+  ExecutionModePayload,
   FileTranscriptionResult,
   FileWaveformInfo,
   FileTranscribeProgressPayload,
@@ -61,8 +64,28 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
   const [saved, setSaved] = useState<boolean>(false);
   const [activeView, setActiveView] = useState<'text' | 'timestamps' | 'srt'>('text');
   const [usePersianTypography, setUsePersianTypography] = useState<boolean>(true);
+  const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(false);
+  const [isRefiningGemini, setIsRefiningGemini] = useState<boolean>(false);
+  const [rawTextBeforeAi, setRawTextBeforeAi] = useState<string | null>(null);
 
   const liveScrollRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    let unlistenMode: (() => void) | null = null;
+    invoke<ExecutionModePayload>('get_execution_mode')
+      .then((payload) => setHasGeminiKey(payload.hasApiKey))
+      .catch(() => {});
+    listen<ExecutionModePayload>('execution-mode://changed', (event) => {
+      setHasGeminiKey(event.payload.hasApiKey);
+    })
+      .then((fn) => {
+        unlistenMode = fn;
+      })
+      .catch(() => {});
+    return () => {
+      if (unlistenMode) unlistenMode();
+    };
+  }, []);
   const unlistensRef = useRef<Array<() => void>>([]);
 
   // Auto-scroll the live words box as new words arrive
@@ -182,6 +205,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
         setCurrentSecs(event.payload.durationSecs);
         setDurationSecs(event.payload.durationSecs);
         setResult(event.payload);
+        setRawTextBeforeAi(null);
         setIsProcessing(false);
         setActiveJobId(null);
       });
@@ -223,6 +247,35 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
       setActiveJobId(null);
     } catch (err) {
       console.error('Failed to cancel transcription:', err);
+    }
+  };
+
+  const handleRefineWithGemini = async () => {
+    if (!result || !result.text.trim() || isRefiningGemini) return;
+    setIsRefiningGemini(true);
+    setError(null);
+    const snapshot = result.text;
+    try {
+      const refined = await invoke<string>('enhance_transcript_with_gemini', {
+        text: snapshot,
+        preset: null,
+      });
+      if (refined && refined.trim()) {
+        setRawTextBeforeAi((prev) => prev ?? snapshot);
+        setResult((prev) => (prev ? { ...prev, text: refined.trim() } : prev));
+        setActiveView('text');
+      }
+    } catch (err: any) {
+      setError(String(err));
+    } finally {
+      setIsRefiningGemini(false);
+    }
+  };
+
+  const handleUndoGemini = () => {
+    if (rawTextBeforeAi !== null) {
+      setResult((prev) => (prev ? { ...prev, text: rawTextBeforeAi } : prev));
+      setRawTextBeforeAi(null);
     }
   };
 
@@ -562,6 +615,32 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
                   {t('srtTab')}
                 </button>
               </div>
+
+              {/* Gemini Refine / Undo */}
+              {hasGeminiKey && (
+                rawTextBeforeAi !== null && !isRefiningGemini ? (
+                  <button
+                    onClick={handleUndoGemini}
+                    className="flex items-center space-x-1 space-x-reverse px-3 py-1 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors shadow-sm"
+                  >
+                    <Undo2 className="w-3.5 h-3.5" />
+                    <span>{t('geminiUndoRaw')}</span>
+                  </button>
+                ) : (
+                  <button
+                    onClick={handleRefineWithGemini}
+                    disabled={isRefiningGemini || !result.text.trim()}
+                    className="flex items-center space-x-1 space-x-reverse px-3 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors shadow-sm disabled:opacity-50"
+                  >
+                    {isRefiningGemini ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="w-3.5 h-3.5" />
+                    )}
+                    <span>{isRefiningGemini ? t('geminiRefining') : t('geminiRefineAction')}</span>
+                  </button>
+                )
+              )}
 
               {/* Copy */}
               <button

@@ -16,6 +16,9 @@ use crate::audio::AudioCapture;
 use crate::commands::*;
 use crate::shortcuts::manager::{QuickDictationSettings, ShortcutManager};
 use crate::storage::{Database, HistoryRepository, SettingsRepository};
+use crate::system::gemini::{
+    ExecutionMode, GeminiSettings, GeminiState, EXECUTION_MODE_KEY, GEMINI_SETTINGS_KEY,
+};
 use crate::tray::manager::TrayManager;
 use crate::wake_word::{VoiceActivationSettings, WakeWordService, VOICE_ACTIVATION_SETTINGS_KEY};
 
@@ -116,6 +119,16 @@ pub fn run() {
                 let audio_capture = Arc::new(AudioCapture::new());
                 let file_transcription_manager = Arc::new(crate::commands::file_commands::FileTranscriptionManager::default());
                 let updater_state = Arc::new(crate::system::updater::UpdaterState::new(app_data_dir.clone()));
+                let gemini_state = Arc::new(GeminiState::new());
+                let saved_gemini = match settings_repo.get(GEMINI_SETTINGS_KEY) {
+                    Ok(Some(raw)) => GeminiSettings::from_persisted_json(&raw),
+                    _ => GeminiSettings::default(),
+                };
+                let saved_exec_mode = match settings_repo.get(EXECUTION_MODE_KEY) {
+                    Ok(Some(raw)) => serde_json::from_str::<ExecutionMode>(&raw).unwrap_or_default(),
+                    _ => ExecutionMode::Offline,
+                };
+                gemini_state.hydrate(saved_gemini, saved_exec_mode);
 
                 let wake_word_service = WakeWordService::new();
                 let saved_voice_activation = match settings_repo.get(VOICE_ACTIVATION_SETTINGS_KEY) {
@@ -156,6 +169,7 @@ pub fn run() {
                 app.manage(shortcut_manager);
                 app.manage(Arc::clone(&updater_state));
                 app.manage(Arc::clone(&wake_word_service));
+                app.manage(Arc::clone(&gemini_state));
 
                 if saved_voice_activation.enabled {
                     let ww_boot = Arc::clone(&wake_word_service);
@@ -262,6 +276,13 @@ pub fn run() {
             check_for_updates,
             get_pending_update,
             install_and_restart_update,
+            get_gemini_settings,
+            save_gemini_settings,
+            delete_gemini_api_key,
+            test_gemini_connection,
+            get_execution_mode,
+            set_execution_mode,
+            enhance_transcript_with_gemini,
         ])
         .build(tauri::generate_context!())
         .expect("error while building VoxLocal application")

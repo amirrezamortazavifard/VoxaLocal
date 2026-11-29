@@ -238,3 +238,34 @@ export interface VoiceActivationStatusPayload {
   errorMessage?: string | null;
   modelReady: boolean;
 }
+
+export type ExecutionMode = 'offline' | 'online';
+
+export type GeminiPromptPreset =
+  | 'grammar'
+  | 'formal'
+  | 'summarize'
+  | 'translate_fa_en'
+  | 'custom';
+
+export interface GeminiSettingsPublic {
+  hasApiKey: boolean;
+  maskedApiKey: string;
+  model: string;
+  preset: GeminiPromptPreset;
+  customPrompt: string;
+  autoRefineDictation: boolean;
+}
+
+export interface GeminiTestResult {
+  ok: boolean;
+  latencyMs: number;
+  model: string;
+  message: string;
+  replyPreview?: string | null;
+}
+
+export interface ExecutionModePayload {
+  mode: ExecutionMode;
+  hasApiKey: boolean;
+}

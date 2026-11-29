@@ -1,9 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { listen } from '@tauri-apps/api/event';
 import {
   TrendingUp,
   FileText,
-  HardDrive,
   Keyboard,
   FileAudio,
   Sliders,
@@ -14,8 +14,17 @@ import {
   Trash2,
   ExternalLink,
   Sparkles,
+  WifiOff,
+  Globe,
+  KeyRound,
 } from 'lucide-react';
-import { AudioLevelPayload, TranscriptRecord, QuickDictationSettings } from '../../types/asr';
+import {
+  AudioLevelPayload,
+  TranscriptRecord,
+  QuickDictationSettings,
+  ExecutionMode,
+  ExecutionModePayload,
+} from '../../types/asr';
 import { AudioMatrixVisualizer } from './AudioMatrixVisualizer';
 import { useLanguage } from '../../i18n/LanguageContext';
 
@@ -26,6 +35,7 @@ interface MurmureHomeProps {
   onOpenFileTranscribeTab: () => void;
   onOpenShortcutsTab: () => void;
   onOpenSettingsTab: () => void;
+  onOpenLlmTab?: () => void;
 }
 
 export const MurmureHome: React.FC<MurmureHomeProps> = ({
@@ -35,12 +45,16 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
   onOpenFileTranscribeTab,
   onOpenShortcutsTab,
   onOpenSettingsTab,
+  onOpenLlmTab,
 }) => {
   const { t, language } = useLanguage();
   const [recentRecords, setRecentRecords] = useState<TranscriptRecord[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [totalWords, setTotalWords] = useState<number>(0);
   const [isMicTesting, setIsMicTesting] = useState(false);
+  const [execMode, setExecMode] = useState<ExecutionMode>('offline');
+  const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(false);
+  const [modeError, setModeError] = useState<string | null>(null);
 
   // Fetch recent dictations from local SQLite
   const loadRecentHistory = async () => {
@@ -56,7 +70,40 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
 
   useEffect(() => {
     loadRecentHistory();
+    invoke<ExecutionModePayload>('get_execution_mode')
+      .then((res) => {
+        setExecMode(res.mode);
+        setHasGeminiKey(res.hasApiKey);
+      })
+      .catch(console.error);
+
+    const unlistenPromise = listen<ExecutionModePayload>('execution-mode://changed', (event) => {
+      setExecMode(event.payload.mode);
+      setHasGeminiKey(event.payload.hasApiKey);
+      if (event.payload.hasApiKey) setModeError(null);
+    });
+
+    return () => {
+      unlistenPromise.then((fn) => fn()).catch(() => {});
+    };
   }, []);
+
+  const handleSwitchMode = async (nextMode: ExecutionMode) => {
+    setModeError(null);
+    if (nextMode === execMode) return;
+    try {
+      const updated = await invoke<ExecutionModePayload>('set_execution_mode', { mode: nextMode });
+      setExecMode(updated.mode);
+      setHasGeminiKey(updated.hasApiKey);
+    } catch (err) {
+      const msg = String(err);
+      if (msg.includes('GEMINI_KEY_REQUIRED')) {
+        setModeError(t('geminiNeedKeyPrompt'));
+      } else {
+        setModeError(msg);
+      }
+    }
+  };
 
   const handleCopy = async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -109,19 +156,58 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
     <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 w-full max-w-full space-y-3.5 font-sans select-none min-w-0">
       {/* Top Header Metrics Row */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <div className="flex items-center space-x-2 space-x-reverse">
-          <span className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-          <span className="text-xs text-slate-400 font-medium">
-            {language === 'fa' ? 'موتور استنتاج محلی آماده است' : 'Inference Engine Ready'}
+        <div className="flex items-center space-x-2 space-x-reverse min-w-0">
+          <span
+            className={`w-2 h-2 rounded-full shrink-0 ${
+              execMode === 'online'
+                ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]'
+                : 'bg-emerald-400 shadow-[0_0_8px_#34d399]'
+            }`}
+          />
+          <span className="text-xs text-slate-300 font-medium truncate">
+            {execMode === 'online' ? t('homeEngineOnline') : t('homeEngineOffline')}
           </span>
         </div>
 
-        {/* Metric Badges */}
+        {/* Mode Switcher & Compact Metrics */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {/* Offline / Online Mode Switcher */}
+          <div
+            className="inline-flex items-center p-0.5 rounded-full bg-[#151820] border border-white/10 shadow-inner"
+            role="group"
+            aria-label="Execution mode"
+          >
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('offline')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                execMode === 'offline'
+                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <WifiOff className="w-3 h-3 shrink-0" />
+              <span>{t('modeOfflineShort')}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => handleSwitchMode('online')}
+              className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                execMode === 'online'
+                  ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
+              }`}
+            >
+              <Globe className="w-3 h-3 shrink-0" />
+              <span>{t('modeOnlineShort')}</span>
+            </button>
+          </div>
+
           {/* Speed Badge */}
           <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-full bg-[#1b232c] border border-cyan-500/20 text-cyan-300 shadow-sm font-medium text-[11px]">
             <TrendingUp className="w-3 h-3 text-emerald-400" />
-            <span dir="ltr">191.4 {language === 'fa' ? 'کلمه/دقیقه' : 'words/min'}</span>
+            <span dir="ltr">191.4 {language === 'fa' ? 'کلمه/دقیقه' : 'wpm'}</span>
           </div>
 
           {/* Word Count Badge */}
@@ -131,14 +217,30 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
               {formatWordCount(totalWords > 0 ? totalWords : 45900)} {language === 'fa' ? 'کلمه' : 'words'}
             </span>
           </div>
-
-          {/* Storage / Offline Badge */}
-          <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-full bg-[#261c24] border border-rose-500/20 text-rose-300 shadow-sm font-medium text-[11px]">
-            <HardDrive className="w-3 h-3 text-rose-400" />
-            <span dir="ltr">100% Offline (Local)</span>
-          </div>
         </div>
       </div>
+
+      {modeError && (
+        <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <KeyRound className="w-4 h-4 text-amber-400 shrink-0" />
+            <span className="truncate">{modeError}</span>
+          </div>
+          {onOpenLlmTab && (
+            <button
+              type="button"
+              onClick={onOpenLlmTab}
+              className="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition-colors cursor-pointer shrink-0"
+            >
+              {t('geminiOpenSettings')}
+            </button>
+          )}
+        </div>
+      )}
+
+      {!hasGeminiKey && execMode === 'offline' && onOpenLlmTab && (
+        <div className="hidden" />
+      )}
 
       {/* Hero Title & Description */}
       <div className="space-y-0.5">
