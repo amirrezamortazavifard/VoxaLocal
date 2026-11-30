@@ -120,6 +120,10 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        val pkgVersion = runCatching { packageManager.getPackageInfo(packageName, 0).versionName }.getOrNull()
+        if (!pkgVersion.isNullOrBlank()) {
+            binding.tvVersionBadge.text = "v$pkgVersion"
+        }
 
         historyDb = HistoryDbHelper(this)
         uiLang = uiPrefs.getString("lang", "fa") ?: "fa"
