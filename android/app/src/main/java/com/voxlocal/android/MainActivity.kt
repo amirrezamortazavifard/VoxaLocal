@@ -44,6 +44,8 @@ import com.voxlocal.android.network.ExecutionMode
 import com.voxlocal.android.network.GeminiClient
 import com.voxlocal.android.network.GeminiPreset
 import com.voxlocal.android.network.GitHubUpdater
+import com.voxlocal.android.network.ModelRepository
+import com.voxlocal.android.network.RemoteModelItem
 import com.voxlocal.android.util.PersianTypography
 import com.voxlocal.android.util.SrtFormatter
 import com.voxlocal.android.util.WordTiming
@@ -79,6 +81,7 @@ class MainActivity : AppCompatActivity() {
     private var filePlainText = ""
     private var fileSrtText = ""
     private var fileViewMode = 0 // 0=text, 1=srt
+    private var remoteModels: List<RemoteModelItem> = emptyList()
 
     private val historyItems = mutableListOf<TranscriptEntry>()
     private lateinit var historyAdapter: HistoryAdapter
@@ -259,6 +262,7 @@ class MainActivity : AppCompatActivity() {
             selectTab(3)
             refreshGeminiCard()
             refreshOfflineModelsCard()
+            renderModelsExplorer()
         }
 
         binding.btnMicToggle.setOnClickListener {
@@ -433,6 +437,10 @@ class MainActivity : AppCompatActivity() {
                     binding.tvGeminiTestResult.text = "${res.latencyMs}ms • ${res.message}"
                 }
             }
+        }
+
+        binding.btnFetchRemoteModels.setOnClickListener {
+            fetchRemoteModelsList()
         }
 
         binding.btnCheckUpdates.setOnClickListener {
@@ -759,7 +767,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkUpdates(silent: Boolean) {
-        val currentVer = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.5"
+        val currentVer = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.6"
         executor.execute {
             val info = GitHubUpdater.checkLatest(currentVer)
             runOnUiThread {
@@ -835,12 +843,176 @@ class MainActivity : AppCompatActivity() {
 
     private fun refreshOfflineModelsCard() {
         val ready = AsrEngine.areModelsUnpacked(this)
+        val activeModel = AsrEngine.getActiveModelFilename(this)
         binding.tvOfflineModelsStatus.text = if (uiLang == "fa") {
-            if (ready) "مدل‌های آفلاین (en-fa.tzf + Silero VAD v5): نصب و آماده"
+            if (ready) "مدل فعال آفلاین ($activeModel + Silero VAD v5): نصب و آماده"
             else "در حال استخراج مدل‌های آفلاین..."
         } else {
-            if (ready) "Offline Models (en-fa.tzf + Silero VAD v5): Ready"
+            if (ready) "Active Offline Model ($activeModel + Silero VAD v5): Ready"
             else "Extracting bundled offline models..."
+        }
+    }
+
+    private fun fetchRemoteModelsList() {
+        val fa = uiLang == "fa"
+        binding.btnFetchRemoteModels.isEnabled = false
+        binding.tvModelDownloadStatus.visibility = View.VISIBLE
+        binding.tvModelDownloadStatus.text = if (fa) "در حال دریافت لیست مدل‌ها از گیت‌هاب..." else "Fetching online models from GitHub..."
+        executor.execute {
+            try {
+                val list = ModelRepository.fetchRemoteModels(applicationContext)
+                mainHandler.post {
+                    binding.btnFetchRemoteModels.isEnabled = true
+                    remoteModels = list
+                    binding.tvModelDownloadStatus.visibility = View.GONE
+                    renderModelsExplorer()
+                }
+            } catch (err: Exception) {
+                mainHandler.post {
+                    binding.btnFetchRemoteModels.isEnabled = true
+                    binding.tvModelDownloadStatus.text = if (fa) {
+                        "خطا در دریافت لیست مدل‌ها: ${err.message ?: ""}"
+                    } else {
+                        "Failed to fetch models: ${err.message ?: ""}"
+                    }
+                    renderModelsExplorer()
+                }
+            }
+        }
+    }
+
+    private fun renderModelsExplorer() {
+        val fa = uiLang == "fa"
+        val container = binding.modelsContainer
+        container.removeAllViews()
+
+        val installed = AsrEngine.listInstalledModels(this)
+        val activeName = AsrEngine.getActiveModelFilename(this)
+
+        val entries = linkedMapOf<String, Pair<com.voxlocal.android.asr.InstalledModel?, RemoteModelItem?>>()
+        for (inst in installed) {
+            entries[inst.filename] = inst to null
+        }
+        for (remote in remoteModels) {
+            val existing = entries[remote.cleanName]
+            entries[remote.cleanName] = (existing?.first) to remote
+        }
+
+        val inflater = android.view.LayoutInflater.from(this)
+        for ((cleanName, pair) in entries) {
+            val inst = pair.first
+            val remote = pair.second
+            val row = inflater.inflate(R.layout.item_model, container, false)
+            val tvTitle = row.findViewById<android.widget.TextView>(R.id.tvModelTitle)
+            val tvMeta = row.findViewById<android.widget.TextView>(R.id.tvModelMeta)
+            val btnAction = row.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnModelAction)
+            val btnDelete = row.findViewById<com.google.android.material.button.MaterialButton>(R.id.btnModelDelete)
+
+            val langLabel = if (remote != null) {
+                if (fa) remote.titleFa else remote.titleEn
+            } else {
+                if (fa) "مدل آفلاین" else "Offline Model"
+            }
+            tvTitle.text = "$cleanName — $langLabel"
+
+            if (inst != null) {
+                val mb = String.format(java.util.Locale.US, "%.1f MB", inst.sizeBytes / (1024.0 * 1024.0))
+                val isActive = inst.isActive || cleanName == activeName
+                tvMeta.text = if (fa) {
+                    if (isActive) "نصب‌شده • فعال • $mb" else "نصب‌شده • $mb"
+                } else {
+                    if (isActive) "Installed • Active • $mb" else "Installed • $mb"
+                }
+
+                btnAction.text = if (fa) (if (isActive) "فعال" else "فعال‌سازی") else (if (isActive) "Active" else "Activate")
+                btnAction.isEnabled = !isActive
+                btnAction.setOnClickListener {
+                    btnAction.isEnabled = false
+                    executor.execute {
+                        AsrEngine.setActiveModel(applicationContext, cleanName)
+                        mainHandler.post {
+                            refreshOfflineModelsCard()
+                            renderModelsExplorer()
+                            Toast.makeText(
+                                this,
+                                if (fa) "مدل $cleanName فعال شد" else "Activated $cleanName",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+
+                if (installed.size > 1 && !isActive) {
+                    btnDelete.visibility = View.VISIBLE
+                    btnDelete.text = if (fa) "حذف" else "Del"
+                    btnDelete.setOnClickListener {
+                        AsrEngine.deleteInstalledModel(applicationContext, cleanName)
+                        refreshOfflineModelsCard()
+                        renderModelsExplorer()
+                    }
+                } else {
+                    btnDelete.visibility = View.GONE
+                }
+            } else if (remote != null) {
+                val mb = String.format(java.util.Locale.US, "%.1f MB", remote.sizeBytes / (1024.0 * 1024.0))
+                tvMeta.text = if (fa) "آنلاین در گیت‌هاب • $mb" else "Available on GitHub • $mb"
+                btnAction.text = if (fa) "دانلود" else "Download"
+                btnAction.isEnabled = true
+                btnDelete.visibility = View.GONE
+                btnAction.setOnClickListener {
+                    downloadModel(remote)
+                }
+            }
+            container.addView(row)
+        }
+    }
+
+    private fun downloadModel(item: RemoteModelItem) {
+        val fa = uiLang == "fa"
+        binding.modelDownloadProgress.visibility = View.VISIBLE
+        binding.modelDownloadProgress.progress = 0
+        binding.tvModelDownloadStatus.visibility = View.VISIBLE
+        binding.tvModelDownloadStatus.text = if (fa) {
+            "در حال دانلود ${item.cleanName}..."
+        } else {
+            "Downloading ${item.cleanName}..."
+        }
+        binding.btnFetchRemoteModels.isEnabled = false
+
+        executor.execute {
+            try {
+                ModelRepository.downloadAndInstall(applicationContext, item) { pct ->
+                    mainHandler.post {
+                        binding.modelDownloadProgress.progress = pct
+                        binding.tvModelDownloadStatus.text = if (fa) {
+                            "در حال دانلود ${item.cleanName}... $pct%"
+                        } else {
+                            "Downloading ${item.cleanName}... $pct%"
+                        }
+                    }
+                }
+                mainHandler.post {
+                    binding.modelDownloadProgress.visibility = View.GONE
+                    binding.btnFetchRemoteModels.isEnabled = true
+                    binding.tvModelDownloadStatus.text = if (fa) {
+                        "مدل ${item.cleanName} با موفقیت نصب شد"
+                    } else {
+                        "Installed ${item.cleanName}"
+                    }
+                    refreshOfflineModelsCard()
+                    renderModelsExplorer()
+                }
+            } catch (err: Exception) {
+                mainHandler.post {
+                    binding.modelDownloadProgress.visibility = View.GONE
+                    binding.btnFetchRemoteModels.isEnabled = true
+                    binding.tvModelDownloadStatus.text = if (fa) {
+                        "خطا در دانلود مدل: ${err.message ?: ""}"
+                    } else {
+                        "Download failed: ${err.message ?: ""}"
+                    }
+                }
+            }
         }
     }
 
@@ -873,7 +1045,7 @@ class MainActivity : AppCompatActivity() {
 
         binding.tvFileTitle.text = if (fa) "رونویسی فایل صوتی (MP3 / OGG / WAV / M4A)" else "Audio File Transcription"
         if (selectedAudioUri == null) {
-            binding.tvFileSelected.text = if (fa) "فایلی انتخاب نشده (یا از تلگرام Share کنید)" else "No file selected (or Share from Telegram)"
+            binding.tvFileSelected.text = if (fa) "فایلی انتخاب نشده (یا از برنامه دیگر Share کنید)" else "No file selected (or Share from another app)"
         }
         binding.btnPickAudioFile.text = if (fa) "انتخاب فایل" else "Pick Audio"
         if (!isFileTranscribing.get()) {
@@ -894,11 +1066,13 @@ class MainActivity : AppCompatActivity() {
         binding.btnTestGemini.text = if (fa) "تست اتصال" else "Test Connection"
         binding.btnSaveGemini.text = if (fa) "ذخیره تنظیمات" else "Save Settings"
         binding.etCustomPrompt.hint = if (fa) "دستور سفارشی برای Gemini..." else "Custom Gemini instruction..."
+        binding.btnFetchRemoteModels.text = if (fa) "دریافت مدل‌های زبان‌ها از گیت‌هاب" else "Browse Online Language Models"
         binding.btnCheckUpdates.text = if (fa) "بررسی آپدیت از گیت‌هاب" else "Check GitHub Updates"
 
         refreshEngineStatus()
         refreshGeminiCard()
         refreshOfflineModelsCard()
+        renderModelsExplorer()
         updateFileResultView()
     }
 

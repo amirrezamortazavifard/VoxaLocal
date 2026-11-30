@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -265,46 +266,74 @@
                         android:src="@android:drawable/ic_btn_speak_now"
                         android:tint="@color/voxa_bg_primary" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnRefineGemini"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:backgroundTint="@color/voxa_surface_elevated"
+                        android:ellipsize="none"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
+                        android:maxLines="1"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="4dp"
                         android:textColor="@color/voxa_emerald"
-                        android:textSize="11sp" />
+                        android:textSize="11sp"
+                        app:cornerRadius="10dp" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnCopyTranscript"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:backgroundTint="@color/voxa_surface_elevated"
+                        android:ellipsize="none"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
+                        android:maxLines="1"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="4dp"
                         android:textColor="@color/voxa_text_primary"
-                        android:textSize="11sp" />
+                        android:textSize="11sp"
+                        app:cornerRadius="10dp" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnShareTranscript"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:backgroundTint="@color/voxa_surface_elevated"
+                        android:ellipsize="none"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
+                        android:maxLines="1"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="4dp"
                         android:textColor="@color/voxa_text_primary"
-                        android:textSize="11sp" />
+                        android:textSize="11sp"
+                        app:cornerRadius="10dp" />
 
-                    <Button
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btnSaveTranscript"
                         android:layout_width="0dp"
                         android:layout_height="38dp"
-                        android:layout_marginStart="6dp"
+                        android:layout_marginStart="4dp"
                         android:layout_weight="1"
                         android:backgroundTint="@color/voxa_cyan_dark"
+                        android:ellipsize="none"
+                        android:insetLeft="0dp"
+                        android:insetRight="0dp"
+                        android:maxLines="1"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="4dp"
                         android:textColor="@color/voxa_bg_primary"
                         android:textSize="11sp"
-                        android:textStyle="bold" />
+                        android:textStyle="bold"
+                        app:cornerRadius="10dp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
@@ -482,35 +511,56 @@
                         android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnFileCopy"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_surface_elevated"
+                            android:ellipsize="none"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="6dp"
                             android:textColor="@color/voxa_text_primary"
-                            android:textSize="11sp" />
+                            android:textSize="11sp"
+                            app:cornerRadius="10dp" />
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnFileShare"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_surface_elevated"
+                            android:ellipsize="none"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="6dp"
                             android:textColor="@color/voxa_text_primary"
-                            android:textSize="11sp" />
+                            android:textSize="11sp"
+                            app:cornerRadius="10dp" />
 
-                        <Button
+                        <com.google.android.material.button.MaterialButton
                             android:id="@+id/btnFileSave"
                             android:layout_width="0dp"
                             android:layout_height="38dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_cyan_dark"
+                            android:ellipsize="none"
+                            android:insetLeft="0dp"
+                            android:insetRight="0dp"
+                            android:maxLines="1"
+                            android:minWidth="0dp"
+                            android:paddingHorizontal="6dp"
                             android:textColor="@color/voxa_bg_primary"
                             android:textSize="11sp"
-                            android:textStyle="bold" />
+                            android:textStyle="bold"
+                            app:cornerRadius="10dp" />
                     </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
@@ -715,6 +765,43 @@
                         android:layout_height="wrap_content"
                         android:textColor="@color/voxa_text_secondary"
                         android:textSize="12sp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnFetchRemoteModels"
+                        android:layout_width="match_parent"
+                        android:layout_height="40dp"
+                        android:layout_marginTop="10dp"
+                        android:backgroundTint="@color/voxa_cyan_dark"
+                        android:textColor="@color/voxa_bg_primary"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="10dp" />
+
+                    <ProgressBar
+                        android:id="@+id/modelDownloadProgress"
+                        style="?android:attr/progressBarStyleHorizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="6dp"
+                        android:layout_marginTop="8dp"
+                        android:max="100"
+                        android:progressTint="@color/voxa_cyan"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/tvModelDownloadStatus"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:textColor="@color/voxa_cyan"
+                        android:textSize="11sp"
+                        android:visibility="gone" />
+
+                    <LinearLayout
+                        android:id="@+id/modelsContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:orientation="vertical" />
 
                     <Button
                         android:id="@+id/btnCheckUpdates"

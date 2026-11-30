@@ -9,19 +9,39 @@ import java.io.FileOutputStream
 import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
+data class InstalledModel(
+    val filename: String,
+    val sizeBytes: Long,
+    val isActive: Boolean
+)
+
 object AsrEngine {
     private const val TAG = "VoxaLocalASR"
+    private const val PREFS = "voxalocal_models"
+    private const val KEY_ACTIVE_MODEL = "active_asr_filename"
+
     private val ASR_ASSETS = listOf("models/en-fa.tzf", "models/en-fa.tzf.gz")
     private val VAD_ASSETS = listOf("models/silero_vad.onnx", "models/silero_vad.onnx.gz")
-    const val ASR_FILENAME = "en-fa.tzf"
+    const val DEFAULT_ASR_FILENAME = "en-fa.tzf"
     const val VAD_FILENAME = "silero_vad.onnx"
     const val SAMPLE_RATE = 16000
 
     private val lock = Any()
     private var handle: Long = 0
+    private var loadedFilename: String? = null
 
     fun modelDir(context: Context): File = File(context.filesDir, "models").apply { mkdirs() }
-    fun asrFile(context: Context): File = File(modelDir(context), ASR_FILENAME)
+
+    fun getActiveModelFilename(context: Context): String {
+        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_ACTIVE_MODEL, DEFAULT_ASR_FILENAME)
+            ?.trim()
+            .orEmpty()
+        val candidate = File(modelDir(context), saved)
+        return if (saved.isNotEmpty() && candidate.isFile) saved else DEFAULT_ASR_FILENAME
+    }
+
+    fun asrFile(context: Context): File = File(modelDir(context), getActiveModelFilename(context))
     fun vadFile(context: Context): File = File(modelDir(context), VAD_FILENAME)
 
     fun areModelsUnpacked(context: Context): Boolean {
@@ -30,10 +50,50 @@ object AsrEngine {
         return asr.isFile && asr.length() > 1_000_000 && vad.isFile && vad.length() > 100_000
     }
 
+    fun listInstalledModels(context: Context): List<InstalledModel> {
+        val active = getActiveModelFilename(context)
+        return modelDir(context)
+            .listFiles { f -> f.isFile && f.name.endsWith(".tzf") }
+            ?.sortedBy { it.name }
+            ?.map { InstalledModel(it.name, it.length(), it.name == active) }
+            ?: emptyList()
+    }
+
+    fun setActiveModel(context: Context, filename: String): Boolean {
+        val target = File(modelDir(context), filename)
+        if (!target.isFile) return false
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ACTIVE_MODEL, filename)
+            .apply()
+        synchronized(lock) {
+            if (handle != 0L && loadedFilename != filename) {
+                NativeAsr.nativeFree(handle)
+                handle = 0L
+                loadedFilename = null
+            }
+        }
+        return getHandle(context) != 0L
+    }
+
+    fun deleteInstalledModel(context: Context, filename: String): Boolean {
+        val all = listInstalledModels(context)
+        if (all.size <= 1) return false
+        val target = File(modelDir(context), filename)
+        if (!target.isFile) return false
+        val wasActive = getActiveModelFilename(context) == filename
+        val deleted = target.delete()
+        if (deleted && wasActive) {
+            val fallback = listInstalledModels(context).firstOrNull()?.filename ?: DEFAULT_ASR_FILENAME
+            setActiveModel(context, fallback)
+        }
+        return deleted
+    }
+
     fun ensureModelsUnpacked(context: Context): Boolean {
         if (areModelsUnpacked(context)) return true
         return try {
-            unpackAssetCandidates(context, ASR_ASSETS, asrFile(context))
+            unpackAssetCandidates(context, ASR_ASSETS, File(modelDir(context), DEFAULT_ASR_FILENAME))
             unpackAssetCandidates(context, VAD_ASSETS, vadFile(context))
             areModelsUnpacked(context)
         } catch (e: Throwable) {
@@ -47,17 +107,13 @@ object AsrEngine {
             try {
                 return context.assets.open(path)
             } catch (_: FileNotFoundException) {
-                // Try next candidate
+                // Try next
             }
         }
         throw FileNotFoundException("None of the asset paths found: $candidates")
     }
 
-    private fun unpackAssetCandidates(
-        context: Context,
-        candidates: List<String>,
-        destFile: File
-    ) {
+    private fun unpackAssetCandidates(context: Context, candidates: List<String>, destFile: File) {
         if (destFile.isFile && destFile.length() > 100_000) return
         val tmp = File(destFile.parentFile, "${destFile.name}.tmp")
         BufferedInputStream(openFirstAsset(context, candidates), 32 * 1024).use { bis ->
@@ -85,13 +141,22 @@ object AsrEngine {
 
     fun getHandle(context: Context): Long {
         synchronized(lock) {
-            if (handle != 0L) return handle
+            val activeName = getActiveModelFilename(context)
+            if (handle != 0L && loadedFilename == activeName) return handle
+            if (handle != 0L) {
+                NativeAsr.nativeFree(handle)
+                handle = 0L
+                loadedFilename = null
+            }
             if (!ensureModelsUnpacked(context)) return 0L
             val loaded = NativeAsr.nativeLoad(
                 asrFile(context).absolutePath,
                 vadFile(context).absolutePath
             )
-            handle = loaded
+            if (loaded != 0L) {
+                handle = loaded
+                loadedFilename = activeName
+            }
             return loaded
         }
     }

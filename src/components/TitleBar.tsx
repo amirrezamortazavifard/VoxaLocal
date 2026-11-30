@@ -1,7 +1,8 @@
 import React from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { Minus, X } from 'lucide-react';
+import { Minus, Moon, Sun, X } from 'lucide-react';
 import { useLanguage } from '../i18n/LanguageContext';
+import { useTheme } from '../theme/ThemeContext';
 
 interface TitleBarProps {
   isMobile?: boolean;
@@ -9,6 +10,7 @@ interface TitleBarProps {
 
 export const TitleBar: React.FC<TitleBarProps> = ({ isMobile = false }) => {
   const { language } = useLanguage();
+  const { theme, toggleTheme } = useTheme();
 
   const handleMinimize = async () => {
     try {
@@ -54,16 +56,33 @@ export const TitleBar: React.FC<TitleBarProps> = ({ isMobile = false }) => {
         </div>
         <span className="text-xs font-bold text-slate-200 tracking-wide">VoxaLocal</span>
         <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/[0.04] text-slate-400 border border-white/[0.06]">
-          v1.0.5
+          v1.0.6
         </span>
         <span className="hidden sm:inline text-[10px] text-slate-500 font-medium">
           {language === 'fa' ? '• استودیوی بازشناسی گفتار آفلاین' : '• Offline Speech Studio'}
         </span>
       </div>
 
-      {/* Right: Window Controls (Desktop only) */}
+      {/* Right: Theme Toggle & Window Controls (Desktop only) */}
       {!isMobile && (
         <div className="flex items-center space-x-1">
+          <button
+            onClick={toggleTheme}
+            className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-cyan-400 hover:bg-white/[0.08] transition-colors cursor-pointer"
+            title={
+              theme === 'dark'
+                ? language === 'fa'
+                  ? 'حالت روشن'
+                  : 'Switch to Light Mode'
+                : language === 'fa'
+                  ? 'حالت تاریک'
+                  : 'Switch to Dark Mode'
+            }
+            aria-label="Toggle theme"
+          >
+            {theme === 'dark' ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+          </button>
+
           <button
             onClick={handleMinimize}
             className="w-7 h-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-slate-100 hover:bg-white/[0.08] transition-colors cursor-pointer"

@@ -103,3 +103,132 @@
 .animate-glow-pulse {
   animation: glowPulse 2s infinite ease-in-out;
 }
+
+/* ============================================================================
+   Light Theme Overrides (opt-in via html.theme-light)
+   ============================================================================ */
+html.theme-light {
+  color-scheme: light;
+}
+
+html.theme-light body {
+  background-color: #f4f6f9 !important;
+  color: #0f172a !important;
+}
+
+html.theme-light ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+html.theme-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, 0.32);
+}
+
+/* Surface backgrounds */
+html.theme-light .bg-\[\#111215\],
+html.theme-light .bg-\[\#0e0f13\],
+html.theme-light .bg-navy-950,
+html.theme-light .bg-navy-950\/95 {
+  background-color: #f4f6f9 !important;
+}
+
+html.theme-light .bg-\[\#141518\],
+html.theme-light .bg-\[\#151820\],
+html.theme-light .bg-\[\#18191d\],
+html.theme-light .bg-\[\#1a1d24\],
+html.theme-light .bg-navy-900,
+html.theme-light .bg-navy-900\/80,
+html.theme-light .bg-navy-900\/60,
+html.theme-light .bg-slate-950,
+html.theme-light .bg-slate-900,
+html.theme-light .bg-slate-900\/80,
+html.theme-light .bg-slate-900\/60 {
+  background-color: #ffffff !important;
+}
+
+html.theme-light .bg-white\/\[0\.02\],
+html.theme-light .bg-white\/\[0\.03\],
+html.theme-light .bg-white\/\[0\.04\],
+html.theme-light .bg-white\/\[0\.05\],
+html.theme-light .bg-white\/\[0\.06\],
+html.theme-light .bg-white\/\[0\.08\] {
+  background-color: rgba(15, 23, 42, 0.04) !important;
+}
+
+html.theme-light .hover\:bg-white\/\[0\.06\]:hover,
+html.theme-light .hover\:bg-white\/\[0\.08\]:hover,
+html.theme-light .hover\:bg-white\/10:hover {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* Borders */
+html.theme-light .border-white\/\[0\.05\],
+html.theme-light .border-white\/\[0\.06\],
+html.theme-light .border-white\/\[0\.07\],
+html.theme-light .border-white\/\[0\.08\],
+html.theme-light .border-white\/10,
+html.theme-light .border-slate-800,
+html.theme-light .border-slate-800\/80,
+html.theme-light .border-slate-700 {
+  border-color: rgba(15, 23, 42, 0.11) !important;
+}
+
+/* Text hierarchy */
+html.theme-light .text-slate-100,
+html.theme-light .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html.theme-light .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.theme-light .text-slate-400 {
+  color: #475569 !important;
+}
+
+html.theme-light .text-slate-500 {
+  color: #64748b !important;
+}
+
+html.theme-light .text-white:not([class*="bg-cyan-500"]):not([class*="bg-cyan-600"]):not([class*="bg-emerald-500"]):not([class*="bg-emerald-600"]):not([class*="bg-rose-500"]):not([class*="bg-rose-600"]):not([class*="bg-indigo-500"]):not([class*="bg-indigo-600"]):not([class*="bg-blue-500"]):not([class*="bg-blue-600"]):not([class*="bg-gradient-to-"]) {
+  color: #0f172a !important;
+}
+
+/* Accent readability on light backgrounds */
+html.theme-light .text-cyan-400,
+html.theme-light .text-cyan-300 {
+  color: #0284c7 !important;
+}
+
+html.theme-light .text-emerald-400,
+html.theme-light .text-emerald-300 {
+  color: #059669 !important;
+}
+
+html.theme-light .text-indigo-400,
+html.theme-light .text-indigo-300 {
+  color: #4f46e5 !important;
+}
+
+html.theme-light .text-amber-400,
+html.theme-light .text-amber-300 {
+  color: #d97706 !important;
+}
+
+html.theme-light .text-rose-400,
+html.theme-light .text-rose-300 {
+  color: #e11d48 !important;
+}
+
+/* Native form inputs & selects */
+html.theme-light input,
+html.theme-light textarea,
+html.theme-light select {
+  color: #0f172a;
+}
+
+html.theme-light select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}

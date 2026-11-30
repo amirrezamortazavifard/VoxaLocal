@@ -20,6 +20,7 @@ import { MobileDictationSheet } from './components/mobile/MobileDictationSheet';
 import { MobileBottomNav, MobileDrawer } from './components/mobile/MobileNavigation';
 import { TitleBar } from './components/TitleBar';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
+import { ThemeProvider } from './theme/ThemeContext';
 import { AppStatus, QuickDictationSettings, UpdateInfo } from './types/asr';
 
 const MainApp: React.FC = () => {
@@ -275,8 +276,10 @@ export const App: React.FC = () => {
   }, [isOverlay]);
 
   return (
-    <LanguageProvider>
-      {isOverlay ? <QuickDictationOverlay /> : <MainApp />}
-    </LanguageProvider>
+    <ThemeProvider>
+      <LanguageProvider>
+        {isOverlay ? <QuickDictationOverlay /> : <MainApp />}
+      </LanguageProvider>
+    </ThemeProvider>
   );
 };
