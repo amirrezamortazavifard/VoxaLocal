@@ -1,0 +1,11 @@
+local.properties
+.gradle/
+build/
+app/build/
+tinyasr-jni/target/
+app/src/main/jniLibs/
+app/src/main/assets/models/
+*.apk
+*.aab
+*.keystore
+*.jks

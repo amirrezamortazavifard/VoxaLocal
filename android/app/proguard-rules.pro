@@ -1,0 +1,1 @@
+-keep class com.voxlocal.android.asr.NativeAsr { *; }

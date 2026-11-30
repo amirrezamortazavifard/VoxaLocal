@@ -1,0 +1,21 @@
+[workspace]
+
+[package]
+name = "voxalocal_asr_jni"
+version = "1.0.5"
+edition = "2021"
+
+[lib]
+name = "voxalocal_asr"
+crate-type = ["cdylib"]
+
+[dependencies]
+tinyasr = { path = "../../vendor/tinyasr" }
+jni = "0.21"
+serde_json = "1.0"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"

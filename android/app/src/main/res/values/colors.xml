@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="voxa_bg_primary">#111215</color>
+    <color name="voxa_bg_secondary">#0E0F13</color>
+    <color name="voxa_surface">#18191D</color>
+    <color name="voxa_surface_elevated">#1E222B</color>
+    <color name="voxa_border">#232833</color>
+    <color name="voxa_cyan">#22D3EE</color>
+    <color name="voxa_cyan_dark">#06B6D4</color>
+    <color name="voxa_emerald">#34D399</color>
+    <color name="voxa_amber">#FBBF24</color>
+    <color name="voxa_rose">#FB7185</color>
+    <color name="voxa_text_primary">#F1F5F9</color>
+    <color name="voxa_text_secondary">#94A3B8</color>
+</resources>
