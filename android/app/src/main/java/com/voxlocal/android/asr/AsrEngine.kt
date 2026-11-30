@@ -2,14 +2,17 @@ package com.voxlocal.android.asr
 
 import android.content.Context
 import android.util.Log
+import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.util.zip.GZIPInputStream
 
 object AsrEngine {
     private const val TAG = "VoxaLocalASR"
-    private const val ASR_ASSET = "models/en-fa.tzf.gz"
-    private const val VAD_ASSET = "models/silero_vad.onnx.gz"
+    private val ASR_ASSETS = listOf("models/en-fa.tzf", "models/en-fa.tzf.gz")
+    private val VAD_ASSETS = listOf("models/silero_vad.onnx", "models/silero_vad.onnx.gz")
     const val ASR_FILENAME = "en-fa.tzf"
     const val VAD_FILENAME = "silero_vad.onnx"
     const val SAMPLE_RATE = 16000
@@ -30,24 +33,45 @@ object AsrEngine {
     fun ensureModelsUnpacked(context: Context): Boolean {
         if (areModelsUnpacked(context)) return true
         return try {
-            unpackGzipAsset(context, ASR_ASSET, asrFile(context))
-            unpackGzipAsset(context, VAD_ASSET, vadFile(context))
+            unpackAssetCandidates(context, ASR_ASSETS, asrFile(context))
+            unpackAssetCandidates(context, VAD_ASSETS, vadFile(context))
             areModelsUnpacked(context)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             Log.e(TAG, "Failed to unpack bundled models", e)
             false
         }
     }
 
-    private fun unpackGzipAsset(context: Context, assetPath: String, destFile: File) {
+    private fun openFirstAsset(context: Context, candidates: List<String>): InputStream {
+        for (path in candidates) {
+            try {
+                return context.assets.open(path)
+            } catch (_: FileNotFoundException) {
+                // Try next candidate
+            }
+        }
+        throw FileNotFoundException("None of the asset paths found: $candidates")
+    }
+
+    private fun unpackAssetCandidates(
+        context: Context,
+        candidates: List<String>,
+        destFile: File
+    ) {
         if (destFile.isFile && destFile.length() > 100_000) return
         val tmp = File(destFile.parentFile, "${destFile.name}.tmp")
-        context.assets.open(assetPath).use { raw ->
-            GZIPInputStream(raw).use { gz ->
+        BufferedInputStream(openFirstAsset(context, candidates), 32 * 1024).use { bis ->
+            bis.mark(4)
+            val b0 = bis.read()
+            val b1 = bis.read()
+            bis.reset()
+            val isGzip = (b0 == 0x1F && b1 == 0x8B)
+            val src: InputStream = if (isGzip) GZIPInputStream(bis) else bis
+            src.use { stream ->
                 FileOutputStream(tmp).use { out ->
                     val buf = ByteArray(32 * 1024)
                     while (true) {
-                        val n = gz.read(buf)
+                        val n = stream.read(buf)
                         if (n <= 0) break
                         out.write(buf, 0, n)
                     }
