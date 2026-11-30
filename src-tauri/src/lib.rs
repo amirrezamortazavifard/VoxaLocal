@@ -1,25 +1,33 @@
 pub mod asr;
 pub mod audio;
 pub mod commands;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod overlay;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod shortcuts;
 pub mod storage;
 pub mod system;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod tray;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 pub mod wake_word;
 
 use std::sync::Arc;
+#[allow(unused_imports)]
 use tauri::{Emitter, Manager, RunEvent, WindowEvent};
 
 use crate::asr::{AsrEngine, ModelManager};
 use crate::audio::AudioCapture;
 use crate::commands::*;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::shortcuts::manager::{QuickDictationSettings, ShortcutManager};
 use crate::storage::{Database, HistoryRepository, SettingsRepository};
 use crate::system::gemini::{
     ExecutionMode, GeminiSettings, GeminiState, EXECUTION_MODE_KEY, GEMINI_SETTINGS_KEY,
 };
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::tray::manager::TrayManager;
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
 use crate::wake_word::{VoiceActivationSettings, WakeWordService, VOICE_ACTIVATION_SETTINGS_KEY};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -27,21 +35,29 @@ pub fn run() {
     env_logger::init();
     log::info!("Starting VoxLocal backend initialization...");
 
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     let shortcut_manager = Arc::new(ShortcutManager::new());
-    let shortcut_mgr_handler = Arc::clone(&shortcut_manager);
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_fs::init())
-        .plugin(
+        .plugin(tauri_plugin_fs::init());
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    let builder = {
+        let shortcut_mgr_handler = Arc::clone(&shortcut_manager);
+        builder.plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, _shortcut, event| {
                     shortcut_mgr_handler.handle_shortcut_event(app, event.state());
                 })
                 .build(),
         )
+    };
+
+    builder
         .setup({
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             let shortcut_manager = Arc::clone(&shortcut_manager);
             move |app| {
                 let app_data_dir = app
@@ -60,46 +76,55 @@ pub fn run() {
                 let history_repo = Arc::new(HistoryRepository::new(database.conn()));
                 let settings_repo = Arc::new(SettingsRepository::new(database.conn()));
 
-                // Load persisted quick dictation settings if available
-                if let Ok(Some(saved_qd_str)) = settings_repo.get("quick_dictation_settings") {
-                    if let Ok(mut saved_qd) = serde_json::from_str::<QuickDictationSettings>(&saved_qd_str) {
-                        // Enforce Toggle mode for desktop modal dictation workflow
-                        saved_qd.mode = crate::shortcuts::state_machine::PttMode::Toggle;
-                        log::info!("Restored persisted Quick Dictation settings: {:?}", saved_qd);
-                        let _ = shortcut_manager.update_settings(&app.handle(), saved_qd);
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                {
+                    // Load persisted quick dictation settings if available
+                    if let Ok(Some(saved_qd_str)) = settings_repo.get("quick_dictation_settings") {
+                        if let Ok(mut saved_qd) = serde_json::from_str::<QuickDictationSettings>(&saved_qd_str) {
+                            saved_qd.mode = crate::shortcuts::state_machine::PttMode::Toggle;
+                            log::info!("Restored persisted Quick Dictation settings: {:?}", saved_qd);
+                            let _ = shortcut_manager.update_settings(&app.handle(), saved_qd);
+                        }
+                    } else {
+                        let default_settings = shortcut_manager.settings();
+                        let _ = shortcut_manager.register_shortcut(
+                            &app.handle(),
+                            &default_settings.shortcut,
+                            default_settings.enabled,
+                        );
                     }
-                } else {
-                    // Register default shortcut
-                    let default_settings = shortcut_manager.settings();
-                    let _ = shortcut_manager.register_shortcut(
-                        &app.handle(),
-                        &default_settings.shortcut,
-                        default_settings.enabled,
-                    );
                 }
 
                 // Initialize ASR and Audio subsystems
                 let model_manager = Arc::new(ModelManager::new(&app_data_dir));
 
-                // Auto-unpack pre-packaged AI models from bundled resources if not yet in AppData
-                let mut model_search_dirs = Vec::new();
-                if let Ok(res_dir) = app.path().resource_dir() {
-                    model_search_dirs.push(res_dir.join("models"));
-                    model_search_dirs.push(res_dir.join("_up_").join("models"));
-                    model_search_dirs.push(res_dir);
+                #[cfg(any(target_os = "android", target_os = "ios"))]
+                {
+                    model_manager.auto_unpack_embedded_models();
                 }
-                if let Ok(exe_path) = std::env::current_exe() {
-                    if let Some(exe_dir) = exe_path.parent() {
-                        model_search_dirs.push(exe_dir.join("models"));
-                        model_search_dirs.push(exe_dir.join("resources").join("models"));
-                        model_search_dirs.push(exe_dir.to_path_buf());
-                    }
-                }
-                model_search_dirs.push(std::path::PathBuf::from("src-tauri/models"));
-                model_search_dirs.push(std::path::PathBuf::from("vendor/tinyasr/models"));
-                model_search_dirs.push(std::path::PathBuf::from("models"));
 
-                model_manager.auto_unpack_bundled_models(&model_search_dirs);
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                {
+                    // Auto-unpack pre-packaged AI models from bundled resources if not yet in AppData
+                    let mut model_search_dirs = Vec::new();
+                    if let Ok(res_dir) = app.path().resource_dir() {
+                        model_search_dirs.push(res_dir.join("models"));
+                        model_search_dirs.push(res_dir.join("_up_").join("models"));
+                        model_search_dirs.push(res_dir);
+                    }
+                    if let Ok(exe_path) = std::env::current_exe() {
+                        if let Some(exe_dir) = exe_path.parent() {
+                            model_search_dirs.push(exe_dir.join("models"));
+                            model_search_dirs.push(exe_dir.join("resources").join("models"));
+                            model_search_dirs.push(exe_dir.to_path_buf());
+                        }
+                    }
+                    model_search_dirs.push(std::path::PathBuf::from("src-tauri/models"));
+                    model_search_dirs.push(std::path::PathBuf::from("vendor/tinyasr/models"));
+                    model_search_dirs.push(std::path::PathBuf::from("models"));
+
+                    model_manager.auto_unpack_bundled_models(&model_search_dirs);
+                }
                 if let Ok(Some(saved_model)) = settings_repo.get("active_asr_model") {
                     model_manager.set_active_filename(&saved_model);
                 }
@@ -130,59 +155,66 @@ pub fn run() {
                 };
                 gemini_state.hydrate(saved_gemini, saved_exec_mode);
 
-                let wake_word_service = WakeWordService::new();
-                let saved_voice_activation = match settings_repo.get(VOICE_ACTIVATION_SETTINGS_KEY) {
-                    Ok(Some(raw)) => VoiceActivationSettings::from_persisted_json(&raw),
-                    _ => VoiceActivationSettings::default(),
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                let wake_word_service = {
+                    let ww = WakeWordService::new();
+                    let saved_voice_activation = match settings_repo.get(VOICE_ACTIVATION_SETTINGS_KEY) {
+                        Ok(Some(raw)) => VoiceActivationSettings::from_persisted_json(&raw),
+                        _ => VoiceActivationSettings::default(),
+                    };
+                    ww.hydrate_settings(saved_voice_activation.clone());
+
+                    let app_handle_status = app.handle().clone();
+                    let app_handle_wake = app.handle().clone();
+                    let shortcut_mgr_wake = Arc::clone(&shortcut_manager);
+                    ww.configure_runtime(
+                        Some(Arc::new(move |payload| {
+                            let _ = app_handle_status.emit(
+                                crate::wake_word::VOICE_ACTIVATION_STATUS_EVENT,
+                                payload,
+                            );
+                        })),
+                        Some(app_data_dir.clone()),
+                        app.path().resource_dir().ok(),
+                        Some(Arc::new(move || {
+                            shortcut_mgr_wake.trigger_start_from_wake_word(&app_handle_wake);
+                        })),
+                    );
+
+                    // Setup system tray
+                    if let Err(e) = TrayManager::setup(&app.handle()) {
+                        log::warn!("System tray setup warning: {e}");
+                    }
+
+                    app.manage(Arc::clone(&shortcut_manager));
+                    app.manage(Arc::clone(&ww));
+
+                    if saved_voice_activation.enabled {
+                        let ww_boot = Arc::clone(&ww);
+                        let asr_boot = Arc::clone(&asr_engine);
+                        let sm_boot = Arc::clone(&shortcut_manager);
+                        std::thread::spawn(move || {
+                            if !crate::commands::voice_activation_commands::is_voice_activation_paused_for_recording(&asr_boot, &sm_boot) {
+                                if let Err(e) = ww_boot.start_listening() {
+                                    log::warn!("Voice Activation startup warning: {e}");
+                                }
+                            }
+                        });
+                    }
+                    ww
                 };
-                wake_word_service.hydrate_settings(saved_voice_activation.clone());
+                #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                let _ = wake_word_service;
 
-                let app_handle_status = app.handle().clone();
-                let app_handle_wake = app.handle().clone();
-                let shortcut_mgr_wake = Arc::clone(&shortcut_manager);
-                wake_word_service.configure_runtime(
-                    Some(Arc::new(move |payload| {
-                        let _ = app_handle_status.emit(
-                            crate::wake_word::VOICE_ACTIVATION_STATUS_EVENT,
-                            payload,
-                        );
-                    })),
-                    Some(app_data_dir.clone()),
-                    app.path().resource_dir().ok(),
-                    Some(Arc::new(move || {
-                        shortcut_mgr_wake.trigger_start_from_wake_word(&app_handle_wake);
-                    })),
-                );
-
-                // Setup system tray
-                if let Err(e) = TrayManager::setup(&app.handle()) {
-                    log::warn!("System tray setup warning: {e}");
-                }
-
-                // Register state with Tauri
+                // Register shared state with Tauri
                 app.manage(model_manager);
                 app.manage(Arc::clone(&asr_engine));
                 app.manage(audio_capture);
                 app.manage(file_transcription_manager);
                 app.manage(history_repo.clone());
                 app.manage(settings_repo.clone());
-                app.manage(shortcut_manager);
                 app.manage(Arc::clone(&updater_state));
-                app.manage(Arc::clone(&wake_word_service));
                 app.manage(Arc::clone(&gemini_state));
-
-                if saved_voice_activation.enabled {
-                    let ww_boot = Arc::clone(&wake_word_service);
-                    let asr_boot = Arc::clone(&asr_engine);
-                    let sm_boot = app.state::<Arc<ShortcutManager>>().inner().clone();
-                    std::thread::spawn(move || {
-                        if !crate::commands::voice_activation_commands::is_voice_activation_paused_for_recording(&asr_boot, &sm_boot) {
-                            if let Err(e) = ww_boot.start_listening() {
-                                log::warn!("Voice Activation startup warning: {e}");
-                            }
-                        }
-                    });
-                }
 
                 // Pre-load ASR models in RAM in background for zero-latency dictation
                 let asr_engine_preload = Arc::clone(&asr_engine);
@@ -218,6 +250,7 @@ pub fn run() {
             }
         })
         .on_window_event(|window, event| {
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             if let WindowEvent::CloseRequested { api, .. } = event {
                 // If the main studio window is closed, hide it to keep global push-to-talk alive
                 if window.label() == "main" {
@@ -226,6 +259,8 @@ pub fn run() {
                     let _ = window.hide();
                 }
             }
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            let _ = (window, event);
         })
         .invoke_handler(tauri::generate_handler![
             get_app_status,
@@ -289,10 +324,13 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building VoxLocal application")
         .run(|app_handle, event| {
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
             if let RunEvent::Exit = event {
                 if let Some(wake_word) = app_handle.try_state::<Arc<WakeWordService>>() {
                     wake_word.shutdown();
                 }
             }
+            #[cfg(any(target_os = "android", target_os = "ios"))]
+            let _ = (app_handle, event);
         });
 }

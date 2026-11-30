@@ -68,7 +68,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
     <aside
       className={`${
         isCollapsed ? 'w-14' : 'w-56'
-      } bg-[#141518] border-e border-white/[0.08] flex flex-col justify-between h-full select-none text-slate-300 font-sans shrink-0 transition-all duration-200`}
+      } hidden md:flex bg-[#141518] border-e border-white/[0.08] flex-col justify-between h-full select-none text-slate-300 font-sans shrink-0 transition-all duration-200`}
     >
       {/* Top Branding & Logo */}
       <div className="flex flex-col flex-1 min-h-0">

@@ -16,9 +16,11 @@ import { FileTranscription } from './components/FileTranscription';
 import { HistoryView } from './components/HistoryView';
 import { AboutView } from './components/about/AboutView';
 import { QuickDictationOverlay } from './components/quick-dictation/QuickDictationOverlay';
+import { MobileDictationSheet } from './components/mobile/MobileDictationSheet';
+import { MobileBottomNav, MobileDrawer } from './components/mobile/MobileNavigation';
 import { TitleBar } from './components/TitleBar';
 import { LanguageProvider, useLanguage } from './i18n/LanguageContext';
-import { QuickDictationSettings, UpdateInfo } from './types/asr';
+import { AppStatus, QuickDictationSettings, UpdateInfo } from './types/asr';
 
 const MainApp: React.FC = () => {
   const { language } = useLanguage();
@@ -26,6 +28,9 @@ const MainApp: React.FC = () => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pendingUpdate, setPendingUpdate] = useState<UpdateInfo | null>(null);
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
+  const [isAndroid, setIsAndroid] = useState(false);
+  const [mobileDictationOpen, setMobileDictationOpen] = useState(false);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
 
   const {
     modelInfo,
@@ -47,6 +52,14 @@ const MainApp: React.FC = () => {
   });
 
   useEffect(() => {
+    invoke<AppStatus>('get_app_status')
+      .then((st) => {
+        if (st.os === 'android' || st.os === 'ios') {
+          setIsAndroid(true);
+        }
+      })
+      .catch(console.error);
+
     invoke<QuickDictationSettings>('get_quick_dictation_settings')
       .then((s) => setQdSettings(s))
       .catch(console.error);
@@ -103,7 +116,7 @@ const MainApp: React.FC = () => {
       className="flex flex-col h-screen bg-[#111215] text-slate-100 overflow-hidden font-sans select-none border border-white/[0.08]"
       dir={language === 'fa' ? 'rtl' : 'ltr'}
     >
-      <TitleBar />
+      <TitleBar isMobile={isAndroid} />
 
       <div className="flex flex-1 min-h-0 overflow-hidden">
         {/* Murmure-style Sidebar */}
@@ -116,9 +129,13 @@ const MainApp: React.FC = () => {
             <div className="flex items-center space-x-2 space-x-reverse min-w-0">
               <Download className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
-                {language === 'fa'
-                  ? `نسخه جدید v${pendingUpdate.version} دانلود شد و آماده نصب است. مایل به نصب و راه‌اندازی مجدد هستید؟`
-                  : `VoxaLocal v${pendingUpdate.version} has been downloaded silently. Install and restart now?`}
+                {isAndroid
+                  ? language === 'fa'
+                    ? `نسخه جدید v${pendingUpdate.version} اندروید منتشر شد. برای دانلود و نصب کلیک کنید.`
+                    : `VoxaLocal Android v${pendingUpdate.version} is available. Tap to download & install.`
+                  : language === 'fa'
+                    ? `نسخه جدید v${pendingUpdate.version} دانلود شد و آماده نصب است. مایل به نصب و راه‌اندازی مجدد هستید؟`
+                    : `VoxaLocal v${pendingUpdate.version} has been downloaded silently. Install and restart now?`}
               </span>
             </div>
             <div className="flex items-center space-x-2 space-x-reverse shrink-0">
@@ -126,7 +143,13 @@ const MainApp: React.FC = () => {
                 onClick={handleInstallAndRestart}
                 className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] transition-colors cursor-pointer"
               >
-                {language === 'fa' ? 'نصب و ریستارت' : 'Install & Restart'}
+                {isAndroid
+                  ? language === 'fa'
+                    ? 'دانلود و نصب APK'
+                    : 'Download & Install'
+                  : language === 'fa'
+                    ? 'نصب و ریستارت'
+                    : 'Install & Restart'}
               </button>
               <button
                 onClick={() => setUpdateBannerDismissed(true)}
@@ -158,6 +181,8 @@ const MainApp: React.FC = () => {
           <MurmureHome
             audioLevel={audioLevel}
             quickDictationSettings={qdSettings}
+            isAndroid={isAndroid}
+            onStartMobileDictation={() => setMobileDictationOpen(true)}
             onOpenHistoryTab={() => setActiveTab('full_history')}
             onOpenFileTranscribeTab={() => setActiveTab('file_transcribe')}
             onOpenShortcutsTab={() => setActiveTab('shortcuts')}
@@ -217,6 +242,24 @@ const MainApp: React.FC = () => {
         {activeTab === 'about' && <AboutView />}
         </main>
       </div>
+
+      {/* Mobile Bottom Navigation, Drawer & In-App Dictation Sheet */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        onOpenDrawer={() => setMobileDrawerOpen(true)}
+      />
+      <MobileDrawer
+        isOpen={mobileDrawerOpen}
+        onClose={() => setMobileDrawerOpen(false)}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+      />
+      <MobileDictationSheet
+        isOpen={mobileDictationOpen}
+        onClose={() => setMobileDictationOpen(false)}
+        audioLevel={audioLevel}
+      />
     </div>
   );
 };

@@ -194,6 +194,62 @@ impl ModelManager {
         false
     }
 
+    /// On Android/iOS, Tauri's `bundle.resources` are packed into APK assets rather than
+    /// a standard filesystem `resource_dir()`. Unpack the embedded compressed models directly
+    /// into the app's writable data directory so 100% offline TinyASR works out-of-the-box.
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    pub fn auto_unpack_embedded_models(&self) -> bool {
+        const EMBEDDED_ASR_GZ: &[u8] = include_bytes!("../../models/en-fa.tzf.gz");
+        const EMBEDDED_VAD_GZ: &[u8] = include_bytes!("../../models/silero_vad.onnx.gz");
+
+        let dest_asr = self.models_dir.join("en-fa.tzf");
+        let dest_vad = self.models_dir.join("silero_vad.onnx");
+
+        if dest_asr.exists() && dest_vad.exists() {
+            log::info!(
+                "Embedded AI models already unpacked in AppData: {:?}",
+                self.models_dir
+            );
+            return true;
+        }
+
+        let _ = fs::create_dir_all(&self.models_dir);
+
+        if !dest_asr.exists() {
+            match decompress_if_gzipped(EMBEDDED_ASR_GZ) {
+                Ok(bytes) => {
+                    if let Err(e) = fs::write(&dest_asr, bytes) {
+                        log::error!("Failed to write embedded ASR model: {e}");
+                        return false;
+                    }
+                }
+                Err(e) => {
+                    log::error!("Failed to decompress embedded ASR model: {e}");
+                    return false;
+                }
+            }
+        }
+
+        if !dest_vad.exists() {
+            match decompress_if_gzipped(EMBEDDED_VAD_GZ) {
+                Ok(bytes) => {
+                    if let Err(e) = fs::write(&dest_vad, bytes) {
+                        log::error!("Failed to write embedded VAD model: {e}");
+                        return false;
+                    }
+                }
+                Err(e) => {
+                    log::error!("Failed to decompress embedded VAD model: {e}");
+                    return false;
+                }
+            }
+        }
+
+        self.refresh_status();
+        log::info!("Embedded offline AI models successfully unpacked for mobile.");
+        true
+    }
+
     pub fn models_dir(&self) -> &Path {
         &self.models_dir
     }

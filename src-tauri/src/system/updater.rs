@@ -8,16 +8,27 @@ use std::sync::Arc;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
-/// Builds a `ureq::Agent` configured with the OS-native TLS connector (SChannel on Windows,
-/// Security.framework on macOS, OpenSSL on Linux).
+/// Builds a `ureq::Agent` configured with the OS-native TLS connector on desktop
+/// or pure-Rust `rustls` on mobile targets.
 pub fn build_https_agent(connect_secs: u64, read_secs: u64) -> Result<ureq::Agent, String> {
-    let tls_connector = native_tls::TlsConnector::new()
-        .map_err(|e| format!("Failed to initialize native TLS connector: {e}"))?;
-    Ok(ureq::AgentBuilder::new()
-        .tls_connector(Arc::new(tls_connector))
-        .timeout_connect(Duration::from_secs(connect_secs))
-        .timeout_read(Duration::from_secs(read_secs))
-        .build())
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    {
+        let tls_connector = native_tls::TlsConnector::new()
+            .map_err(|e| format!("Failed to initialize native TLS connector: {e}"))?;
+        Ok(ureq::AgentBuilder::new()
+            .tls_connector(Arc::new(tls_connector))
+            .timeout_connect(Duration::from_secs(connect_secs))
+            .timeout_read(Duration::from_secs(read_secs))
+            .build())
+    }
+
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    {
+        Ok(ureq::AgentBuilder::new()
+            .timeout_connect(Duration::from_secs(connect_secs))
+            .timeout_read(Duration::from_secs(read_secs))
+            .build())
+    }
 }
 
 const GITHUB_LATEST_RELEASE_API: &str =
@@ -134,7 +145,19 @@ fn select_platform_asset(assets: &[GitHubAsset]) -> Option<&GitHubAsset> {
             })
     }
 
-    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    #[cfg(target_os = "android")]
+    {
+        assets
+            .iter()
+            .find(|a| a.name.to_lowercase().ends_with(".apk"))
+    }
+
+    #[cfg(not(any(
+        target_os = "windows",
+        target_os = "macos",
+        target_os = "linux",
+        target_os = "android"
+    )))]
     {
         let _ = assets;
         None
@@ -339,13 +362,20 @@ pub fn check_and_download_update(
         asset.name
     );
 
-    let updates_dir = state.app_data_dir.join("updates");
-    let asset_path = download_asset_silently(
-        &asset.browser_download_url,
-        &updates_dir,
-        &asset.name,
-        asset.size,
-    )?;
+    #[cfg(not(target_os = "android"))]
+    let asset_path_str = {
+        let updates_dir = state.app_data_dir.join("updates");
+        let asset_path = download_asset_silently(
+            &asset.browser_download_url,
+            &updates_dir,
+            &asset.name,
+            asset.size,
+        )?;
+        asset_path.to_string_lossy().to_string()
+    };
+
+    #[cfg(target_os = "android")]
+    let asset_path_str = asset.browser_download_url.clone();
 
     let info = UpdateInfo {
         version: latest_clean.clone(),
@@ -353,7 +383,7 @@ pub fn check_and_download_update(
         release_notes: release.body.unwrap_or_default(),
         html_url: release.html_url,
         asset_name: asset.name.clone(),
-        asset_path: asset_path.to_string_lossy().to_string(),
+        asset_path: asset_path_str,
         asset_size: asset.size,
     };
 
@@ -370,54 +400,68 @@ pub fn check_and_download_update(
 }
 
 /// Launches the downloaded installer and exits VoxaLocal cleanly so installation can proceed.
+/// On Android, opens the direct GitHub Release `.apk` download link in the system browser/installer.
 pub fn install_and_restart(app_handle: &AppHandle, asset_path: &str) -> Result<(), String> {
-    let path = Path::new(asset_path);
-    if !path.exists() {
-        return Err(format!("Downloaded installer not found at {:?}", path));
+    #[cfg(target_os = "android")]
+    {
+        use tauri_plugin_opener::OpenerExt;
+        app_handle
+            .opener()
+            .open_url(asset_path, None::<&str>)
+            .map_err(|e| format!("Failed to open Android APK update link: {e}"))?;
+        return Ok(());
     }
 
-    #[cfg(target_os = "windows")]
+    #[cfg(not(target_os = "android"))]
     {
-        let lower = asset_path.to_lowercase();
-        if lower.ends_with(".msi") {
-            std::process::Command::new("msiexec")
-                .args(["/i", asset_path])
-                .spawn()
-                .map_err(|e| format!("Failed to launch MSI installer: {e}"))?;
-        } else {
-            std::process::Command::new(asset_path)
-                .spawn()
-                .map_err(|e| format!("Failed to launch setup installer: {e}"))?;
+        let path = Path::new(asset_path);
+        if !path.exists() {
+            return Err(format!("Downloaded installer not found at {:?}", path));
         }
-    }
 
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(asset_path)
-            .spawn()
-            .map_err(|e| format!("Failed to open macOS DMG installer: {e}"))?;
-    }
+        #[cfg(target_os = "windows")]
+        {
+            let lower = asset_path.to_lowercase();
+            if lower.ends_with(".msi") {
+                std::process::Command::new("msiexec")
+                    .args(["/i", asset_path])
+                    .spawn()
+                    .map_err(|e| format!("Failed to launch MSI installer: {e}"))?;
+            } else {
+                std::process::Command::new(asset_path)
+                    .spawn()
+                    .map_err(|e| format!("Failed to launch setup installer: {e}"))?;
+            }
+        }
 
-    #[cfg(target_os = "linux")]
-    {
-        if asset_path.ends_with(".AppImage") {
-            let _ = std::process::Command::new("chmod")
-                .args(["+x", asset_path])
-                .status();
-            std::process::Command::new(asset_path)
-                .spawn()
-                .map_err(|e| format!("Failed to launch new AppImage: {e}"))?;
-        } else {
-            std::process::Command::new("xdg-open")
+        #[cfg(target_os = "macos")]
+        {
+            std::process::Command::new("open")
                 .arg(asset_path)
                 .spawn()
-                .map_err(|e| format!("Failed to open Linux package: {e}"))?;
+                .map_err(|e| format!("Failed to open macOS DMG installer: {e}"))?;
         }
-    }
 
-    app_handle.exit(0);
-    Ok(())
+        #[cfg(target_os = "linux")]
+        {
+            if asset_path.ends_with(".AppImage") {
+                let _ = std::process::Command::new("chmod")
+                    .args(["+x", asset_path])
+                    .status();
+                std::process::Command::new(asset_path)
+                    .spawn()
+                    .map_err(|e| format!("Failed to launch new AppImage: {e}"))?;
+            } else {
+                std::process::Command::new("xdg-open")
+                    .arg(asset_path)
+                    .spawn()
+                    .map_err(|e| format!("Failed to open Linux package: {e}"))?;
+            }
+        }
+
+        app_handle.exit(0);
+        Ok(())
+    }
 }
 
 #[cfg(test)]

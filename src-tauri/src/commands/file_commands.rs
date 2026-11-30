@@ -88,6 +88,7 @@ pub fn decode_audio_file(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
     let channels = track.codec_params.channels.map(|c| c.count()).unwrap_or(1);
 
     // Native Opus decoder path for OGG/Opus voice messages (Telegram, WhatsApp, etc.)
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
     if track.codec_params.codec == CODEC_TYPE_OPUS {
         log::info!(
             "Decoding Ogg/Opus audio track using native Opus decoder (channels: {channels})"

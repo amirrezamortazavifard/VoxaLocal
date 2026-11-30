@@ -31,6 +31,8 @@ import { useLanguage } from '../../i18n/LanguageContext';
 interface MurmureHomeProps {
   audioLevel: AudioLevelPayload;
   quickDictationSettings: QuickDictationSettings;
+  isAndroid?: boolean;
+  onStartMobileDictation?: () => void;
   onOpenHistoryTab: () => void;
   onOpenFileTranscribeTab: () => void;
   onOpenShortcutsTab: () => void;
@@ -41,6 +43,8 @@ interface MurmureHomeProps {
 export const MurmureHome: React.FC<MurmureHomeProps> = ({
   audioLevel,
   quickDictationSettings,
+  isAndroid = false,
+  onStartMobileDictation,
   onOpenHistoryTab,
   onOpenFileTranscribeTab,
   onOpenShortcutsTab,
@@ -132,6 +136,10 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
   };
 
   const handleTestModal = async () => {
+    if (isAndroid && onStartMobileDictation) {
+      onStartMobileDictation();
+      return;
+    }
     try {
       await invoke('start_quick_dictation_session');
     } catch (err) {
@@ -279,24 +287,33 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
             <button
               onClick={handleTestModal}
               className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/25 transition-all cursor-pointer"
-              title="Test the desktop dictation overlay right now"
+              title="Start voice dictation"
             >
               <Radio className="w-3.5 h-3.5" />
-              <span>{t('testDictationModal')}</span>
+              <span>
+                {isAndroid
+                  ? language === 'fa'
+                    ? 'شروع دیکته صوتی'
+                    : 'Start Voice Dictation'
+                  : t('testDictationModal')}
+              </span>
             </button>
 
-            <button
-              onClick={onOpenShortcutsTab}
-              className="flex items-center space-x-1.5 space-x-reverse px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 border border-white/10 text-xs transition-colors cursor-pointer"
-              title="Change global hotkey"
-            >
-              <Keyboard className="w-3.5 h-3.5 text-cyan-400" />
-              <span>{t('changeShortcut')}</span>
-            </button>
+            {!isAndroid && (
+              <button
+                onClick={onOpenShortcutsTab}
+                className="flex items-center space-x-1.5 space-x-reverse px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 border border-white/10 text-xs transition-colors cursor-pointer"
+                title="Change global hotkey"
+              >
+                <Keyboard className="w-3.5 h-3.5 text-cyan-400" />
+                <span>{t('changeShortcut')}</span>
+              </button>
+            )}
           </div>
         </div>
 
-        {/* Global Shortcut Visual Keyboard Pills */}
+        {/* Global Shortcut Visual Keyboard Pills (Desktop only) */}
+        {!isAndroid && (
         <div className="pt-2 flex flex-wrap items-center justify-between border-t border-white/[0.06] text-xs gap-2">
           <div className="flex items-center space-x-2 space-x-reverse text-slate-400">
             <span className="text-[11px]">{language === 'fa' ? 'کلید میانبر فعال سیستم:' : 'Active System Shortcut:'}</span>
@@ -318,6 +335,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
               : '✨ Shortcut pops up the bottom-center desktop modal for live transcription & instant copy.'}
           </span>
         </div>
+        )}
       </div>
 
       {/* ================= TWO CORE CAPABILITY TILES ================= */}
