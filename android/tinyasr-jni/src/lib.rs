@@ -15,6 +15,13 @@ struct SessionHandle {
     session: Session<'static>,
 }
 
+struct FileJobHandle {
+    _models: Arc<Models>,
+    _pcm: Vec<f32>,
+    transcription: Transcription<'static>,
+    total_secs: f32,
+}
+
 fn words_to_string(words: &[Word]) -> String {
     let mut out = String::new();
     for (i, w) in words.iter().enumerate() {
@@ -145,7 +152,6 @@ pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeStartSessio
         ..Default::default()
     };
 
-    // Safety: `_models` Arc keeps `Models` alive for the exact lifetime of `SessionHandle`.
     let models_arc = Arc::clone(&engine.models);
     let models_ref: &'static Models = unsafe { &*(Arc::as_ptr(&models_arc)) };
     let session = Session::new(models_ref, &lang_vec, opts);
@@ -243,33 +249,27 @@ pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeFreeSession
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeTranscribeFile(
+pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeStartFileTranscription(
     mut env: JNIEnv,
     _class: JClass,
     handle: jlong,
     pcm: JFloatArray,
     langs: JString,
     beam: jint,
-) -> jstring {
-    let empty = env
-        .new_string("")
-        .map(|s| s.into_raw())
-        .unwrap_or(std::ptr::null_mut());
-
+) -> jlong {
     if handle == 0 {
-        return empty;
+        return 0;
     }
-
     let Ok(len) = env.get_array_length(&pcm) else {
-        return empty;
+        return 0;
     };
     if len <= 0 {
-        return empty;
+        return 0;
     }
 
     let mut buf = vec![0.0 as jfloat; len as usize];
     if env.get_float_array_region(&pcm, 0, &mut buf).is_err() {
-        return empty;
+        return 0;
     }
 
     let lang_str: String = env
@@ -279,20 +279,101 @@ pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeTranscribeF
     let lang_vec = parse_langs(&lang_str);
 
     let engine = unsafe { &*(handle as *const EngineHandle) };
-    let transcription = Transcription::new(&engine.models, &buf, &lang_vec, (beam.max(1)) as usize);
+    let models_arc = Arc::clone(&engine.models);
+    let models_ref: &'static Models = unsafe { &*(Arc::as_ptr(&models_arc)) };
 
-    let mut full = String::new();
-    for piece in transcription {
-        let piece_txt = words_to_string(&piece);
-        if !piece_txt.is_empty() {
-            if !full.is_empty() {
-                full.push(' ');
-            }
-            full.push_str(&piece_txt);
-        }
+    let mut boxed_pcm = buf;
+    let pcm_ref: &'static [f32] =
+        unsafe { std::slice::from_raw_parts(boxed_pcm.as_ptr(), boxed_pcm.len()) };
+
+    let transcription = Transcription::new(models_ref, pcm_ref, &lang_vec, (beam.max(1)) as usize);
+    let total_secs = transcription.duration();
+
+    // Ensure Vec's heap buffer stays untouched in `_pcm` while `transcription` borrows it.
+    let _ = &mut boxed_pcm;
+    let job = Box::new(FileJobHandle {
+        _models: models_arc,
+        _pcm: boxed_pcm,
+        transcription,
+        total_secs,
+    });
+    Box::into_raw(job) as jlong
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeNextFilePiece(
+    env: JNIEnv,
+    _class: JClass,
+    job_handle: jlong,
+) -> jstring {
+    let done_json = env
+        .new_string(r#"{"done":true,"progress":1.0,"currentSecs":0.0,"totalSecs":0.0,"words":[]}"#)
+        .map(|s| s.into_raw())
+        .unwrap_or(std::ptr::null_mut());
+
+    if job_handle == 0 {
+        return done_json;
     }
 
-    env.new_string(full)
-        .map(|s| s.into_raw())
-        .unwrap_or(empty)
+    let job = unsafe { &mut *(job_handle as *mut FileJobHandle) };
+    match job.transcription.next() {
+        Some(piece) => {
+            let pos = job.transcription.position();
+            let progress = if job.total_secs > 0.0 {
+                (pos / job.total_secs).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            let words_json: Vec<_> = piece
+                .into_iter()
+                .map(|w| {
+                    json!({
+                        "text": w.text,
+                        "start": w.start,
+                        "end": w.end,
+                        "join": w.join,
+                    })
+                })
+                .collect();
+
+            let payload = json!({
+                "done": false,
+                "progress": progress,
+                "currentSecs": pos,
+                "totalSecs": job.total_secs,
+                "words": words_json,
+            })
+            .to_string();
+
+            env.new_string(payload)
+                .map(|s| s.into_raw())
+                .unwrap_or(done_json)
+        }
+        None => {
+            let payload = json!({
+                "done": true,
+                "progress": 1.0,
+                "currentSecs": job.total_secs,
+                "totalSecs": job.total_secs,
+                "words": [],
+            })
+            .to_string();
+            env.new_string(payload)
+                .map(|s| s.into_raw())
+                .unwrap_or(done_json)
+        }
+    }
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_voxlocal_android_asr_NativeAsr_nativeFreeFileJob(
+    _env: JNIEnv,
+    _class: JClass,
+    job_handle: jlong,
+) {
+    if job_handle != 0 {
+        unsafe {
+            drop(Box::from_raw(job_handle as *mut FileJobHandle));
+        }
+    }
 }

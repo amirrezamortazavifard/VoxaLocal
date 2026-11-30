@@ -6,14 +6,20 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.text.Editable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +44,8 @@ import com.voxlocal.android.network.GeminiClient
 import com.voxlocal.android.network.GeminiPreset
 import com.voxlocal.android.network.GitHubUpdater
 import com.voxlocal.android.util.PersianTypography
+import com.voxlocal.android.util.SrtFormatter
+import com.voxlocal.android.util.WordTiming
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
@@ -53,26 +61,41 @@ class MainActivity : AppCompatActivity() {
     private lateinit var binding: ActivityMainBinding
     private lateinit var historyDb: HistoryDbHelper
     private val executor = Executors.newCachedThreadPool()
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private var uiLang = "fa"
-    private var activeTab = 0 // 0=dictate, 1=files, 2=history, 3=settings
+    private var activeTab = 0
     private var execMode = ExecutionMode.OFFLINE
+    private var beamWidth = 4 // Default accurate re-decode
     private val isRecording = AtomicBoolean(false)
+    private val isFileTranscribing = AtomicBoolean(false)
+    private var recordingStartMs = 0L
     private var rawBeforeRefine: String? = null
     private var selectedAudioUri: Uri? = null
     private var pendingUpdate: AppUpdateInfo? = null
     private var modelsReady = false
 
+    private var filePlainText = ""
+    private var fileSrtText = ""
+    private var fileViewMode = 0 // 0=text, 1=srt
+
     private val historyItems = mutableListOf<TranscriptEntry>()
     private lateinit var historyAdapter: HistoryAdapter
 
+    private val timerTicker = object : Runnable {
+        override fun run() {
+            if (isRecording.get()) {
+                val secs = ((System.currentTimeMillis() - recordingStartMs) / 1000L).coerceAtLeast(0L)
+                binding.tvDictateTimer.text = "%02d:%02d".format(secs / 60, secs % 60)
+                mainHandler.postDelayed(this, 500)
+            }
+        }
+    }
+
     private val micPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-            if (granted) {
-                startDictation()
-            } else {
-                toast(if (uiLang == "fa") "دسترسی میکروفون لازم است." else "Microphone permission is required.")
-            }
+            if (granted) startDictation()
+            else toast(if (uiLang == "fa") "دسترسی میکروفون لازم است." else "Microphone permission is required.")
         }
 
     private val filePickerLauncher =
@@ -80,6 +103,7 @@ class MainActivity : AppCompatActivity() {
             if (uri != null) {
                 selectedAudioUri = uri
                 binding.tvFileSelected.text = resolveFileName(uri)
+                binding.tvFileError.visibility = View.GONE
             }
         }
 
@@ -99,7 +123,6 @@ class MainActivity : AppCompatActivity() {
         updateModePills()
         selectTab(0)
 
-        // Unpack offline models in background on first launch
         executor.execute {
             val ok = AsrEngine.ensureModelsUnpacked(applicationContext)
             if (ok) AsrEngine.getHandle(applicationContext)
@@ -110,10 +133,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        // Silent GitHub Releases check
         checkUpdates(silent = true)
-
-        // Handle "Share -> VoxaLocal" audio intent if launched with one
         handleIncomingIntent(intent)
     }
 
@@ -135,7 +155,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupSpinners() {
-        val dictateLangs = arrayOf("fa (فارسی)", "en (English)", "fa,en (دوزبانه)")
+        val dictateLangs = arrayOf("FA", "EN", "FA+EN")
         binding.spinnerDictateLang.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, dictateLangs
         )
@@ -144,8 +164,7 @@ class MainActivity : AppCompatActivity() {
         binding.spinnerGeminiModel.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, models
         )
-        val savedModelIdx = models.indexOf(GeminiClient.getModel(this)).coerceAtLeast(0)
-        binding.spinnerGeminiModel.setSelection(savedModelIdx)
+        binding.spinnerGeminiModel.setSelection(models.indexOf(GeminiClient.getModel(this)).coerceAtLeast(0))
 
         val presets = arrayOf(
             "grammar" to "اصلاح نگارش و نیم‌فاصله (Grammar)",
@@ -189,6 +208,11 @@ class MainActivity : AppCompatActivity() {
             applyLocalization()
         }
 
+        binding.btnToggleBeam.setOnClickListener {
+            beamWidth = if (beamWidth == 4) 1 else 4
+            applyLocalization()
+        }
+
         binding.btnModeOffline.setOnClickListener {
             GeminiClient.setExecutionMode(this, ExecutionMode.OFFLINE)
             execMode = ExecutionMode.OFFLINE
@@ -199,10 +223,7 @@ class MainActivity : AppCompatActivity() {
         binding.btnModeOnline.setOnClickListener {
             val res = GeminiClient.setExecutionMode(this, ExecutionMode.ONLINE)
             if (res.isFailure) {
-                toast(
-                    if (uiLang == "fa") "ابتدا کلید Gemini API را در تنظیمات ثبت کنید."
-                    else "Please add a Gemini API key in Settings first."
-                )
+                toast(if (uiLang == "fa") "ابتدا کلید Gemini API را در تنظیمات ثبت کنید." else "Add a Gemini API key in Settings first.")
                 selectTab(3)
             } else {
                 execMode = ExecutionMode.ONLINE
@@ -294,6 +315,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnStartFileTranscribe.setOnClickListener {
+            if (isFileTranscribing.get()) {
+                isFileTranscribing.set(false)
+                return@setOnClickListener
+            }
             val uri = selectedAudioUri
             if (uri == null) {
                 toast(if (uiLang == "fa") "ابتدا یک فایل صوتی انتخاب کنید." else "Select an audio file first.")
@@ -302,13 +327,28 @@ class MainActivity : AppCompatActivity() {
             startFileTranscription(uri)
         }
 
+        binding.btnFileViewText.setOnClickListener {
+            fileViewMode = 0
+            updateFileResultView()
+        }
+
+        binding.btnFileViewSrt.setOnClickListener {
+            fileViewMode = 1
+            updateFileResultView()
+        }
+
         binding.btnFileCopy.setOnClickListener {
             val txt = binding.etFileResult.text.toString().trim()
             if (txt.isNotEmpty()) copyToClipboard(txt)
         }
 
-        binding.btnFileSave.setOnClickListener {
+        binding.btnFileShare.setOnClickListener {
             val txt = binding.etFileResult.text.toString().trim()
+            if (txt.isNotEmpty()) shareText(txt)
+        }
+
+        binding.btnFileSave.setOnClickListener {
+            val txt = filePlainText.trim().ifEmpty { binding.etFileResult.text.toString().trim() }
             if (txt.isNotEmpty()) {
                 saveTranscript(txt, if (execMode == ExecutionMode.ONLINE) "File • Gemini" else "File • Offline")
                 toast(if (uiLang == "fa") "در تاریخچه ذخیره شد." else "Saved to history.")
@@ -371,10 +411,7 @@ class MainActivity : AppCompatActivity() {
                 val res = GeminiClient.testConnection(applicationContext, candidate, model)
                 runOnUiThread {
                     binding.tvGeminiTestResult.setTextColor(
-                        ContextCompat.getColor(
-                            this,
-                            if (res.ok) R.color.voxa_emerald else R.color.voxa_rose
-                        )
+                        ContextCompat.getColor(this, if (res.ok) R.color.voxa_emerald else R.color.voxa_rose)
                     )
                     binding.tvGeminiTestResult.text = "${res.latencyMs}ms • ${res.message}"
                 }
@@ -398,19 +435,51 @@ class MainActivity : AppCompatActivity() {
         else -> "fa"
     }
 
+    private fun renderLiveStyledTranscript(committed: String, partial: String, langSpec: String) {
+        val cNorm = formatOut(committed, langSpec)
+        val pNorm = formatOut(partial, langSpec)
+        val ssb = SpannableStringBuilder()
+        if (cNorm.isNotEmpty()) {
+            ssb.append(cNorm)
+            ssb.setSpan(
+                ForegroundColorSpan(Color.parseColor("#F1F5F9")),
+                0,
+                ssb.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        if (pNorm.isNotEmpty()) {
+            if (ssb.isNotEmpty()) ssb.append(' ')
+            val start = ssb.length
+            ssb.append(pNorm)
+            ssb.setSpan(
+                ForegroundColorSpan(Color.parseColor("#22D3EE")),
+                start,
+                ssb.length,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+            )
+        }
+        binding.etTranscript.setText(ssb)
+        binding.etTranscript.setSelection(ssb.length)
+    }
+
     private fun startDictation() {
         val langSpec = selectedDictateLangSpec()
         val useOnline = execMode == ExecutionMode.ONLINE
         if (!useOnline && !modelsReady) {
-            toast(if (uiLang == "fa") "مدل آفلاین هنوز در حال آماده‌سازی است..." else "Offline model is still preparing...")
+            toast(if (uiLang == "fa") "مدل آفلاین هنوز در حال آماده‌سازی است..." else "Offline model is preparing...")
             return
         }
 
         isRecording.set(true)
+        recordingStartMs = System.currentTimeMillis()
         rawBeforeRefine = null
+        binding.tvDictateTimer.text = "00:00"
         binding.btnMicToggle.setBackgroundResource(R.drawable.bg_mic_recording)
-        binding.tvMicHint.text = if (uiLang == "fa") "در حال شنیدن... برای توقف لمس کنید" else "Listening... Tap to stop"
+        binding.glowingWaveView.setRecording(true)
+        binding.tvReDecodeBadge.visibility = View.GONE
         binding.etTranscript.setText("")
+        mainHandler.post(timerTicker)
 
         executor.execute {
             val minBuf = AudioRecord.getMinBufferSize(
@@ -427,7 +496,7 @@ class MainActivity : AppCompatActivity() {
                 minBuf * 2
             )
 
-            val sessionHandle = if (!useOnline) AsrEngine.startSession(applicationContext, langSpec, 1) else 0L
+            val sessionHandle = if (!useOnline) AsrEngine.startSession(applicationContext, langSpec, beamWidth) else 0L
             val committed = StringBuilder()
             val onlinePcm = if (useOnline) mutableListOf<Float>() else null
 
@@ -444,9 +513,8 @@ class MainActivity : AppCompatActivity() {
                         floatBuf[i] = v
                         sumSq += v * v
                     }
-                    val rms = sqrt(sumSq / read)
-                    val level = (rms * 320).toInt().coerceIn(0, 100)
-                    runOnUiThread { binding.audioLevelBar.progress = level }
+                    val rms = sqrt(sumSq / read).toFloat()
+                    runOnUiThread { binding.glowingWaveView.setEnergy(rms * 6.5f) }
 
                     val slice = if (read == floatBuf.size) floatBuf else floatBuf.copyOf(read)
                     if (useOnline) {
@@ -461,25 +529,29 @@ class MainActivity : AppCompatActivity() {
                             if (committed.isNotEmpty()) committed.append(' ')
                             committed.append(c)
                         }
-                        val live = formatOut(
-                            listOf(committed.toString(), p).filter { it.isNotBlank() }.joinToString(" "),
-                            langSpec
-                        )
-                        runOnUiThread {
-                            binding.etTranscript.setText(live)
-                            binding.etTranscript.setSelection(live.length)
+                        if (c.isNotEmpty() || p.isNotEmpty()) {
+                            runOnUiThread {
+                                renderLiveStyledTranscript(committed.toString(), p, langSpec)
+                                binding.tvReDecodeBadge.visibility = if (p.isNotEmpty()) View.VISIBLE else View.GONE
+                                binding.tvReDecodeBadge.text = if (uiLang == "fa") "در حال بازرمزگشایی..." else "Re-decoding..."
+                            }
                         }
                     }
                 }
 
-                runOnUiThread { binding.audioLevelBar.progress = 0 }
+                runOnUiThread {
+                    binding.glowingWaveView.setRecording(false)
+                    binding.tvReDecodeBadge.visibility = View.VISIBLE
+                    binding.tvReDecodeBadge.text = if (useOnline) {
+                        if (uiLang == "fa") "در حال تبدیل صدا با Gemini..." else "Transcribing with Gemini..."
+                    } else {
+                        if (uiLang == "fa") "بازرمزگشایی نهایی (Re-decode)..." else "Final Re-decode..."
+                    }
+                }
 
                 if (useOnline) {
                     val samples = onlinePcm?.toFloatArray() ?: FloatArray(0)
                     if (samples.size >= 3200) {
-                        runOnUiThread {
-                            binding.tvMicHint.text = if (uiLang == "fa") "در حال تبدیل صدا با Gemini..." else "Transcribing with Gemini..."
-                        }
                         val result = GeminiClient.transcribeAudioPcm(
                             applicationContext, samples, AsrEngine.SAMPLE_RATE, langSpec
                         )
@@ -494,18 +566,23 @@ class MainActivity : AppCompatActivity() {
                         committed.append(tail)
                     }
                     val finalTxt = formatOut(committed.toString(), langSpec)
-                    runOnUiThread { binding.etTranscript.setText(finalTxt) }
+                    runOnUiThread {
+                        binding.etTranscript.setText(finalTxt)
+                        binding.etTranscript.setTextColor(Color.parseColor("#F1F5F9"))
+                    }
                 }
             } catch (e: Exception) {
                 runOnUiThread { toast(e.message ?: "Recording failed") }
             } finally {
                 isRecording.set(false)
+                mainHandler.removeCallbacks(timerTicker)
                 runCatching { recorder.stop() }
                 recorder.release()
                 if (sessionHandle != 0L) AsrEngine.freeSession(sessionHandle)
                 runOnUiThread {
+                    binding.glowingWaveView.setRecording(false)
                     binding.btnMicToggle.setBackgroundResource(R.drawable.bg_mic_idle)
-                    binding.tvMicHint.text = if (uiLang == "fa") "برای شروع ضبط ضربه بزنید" else "Tap microphone to start dictating"
+                    binding.tvReDecodeBadge.visibility = View.GONE
                 }
             }
         }
@@ -514,12 +591,21 @@ class MainActivity : AppCompatActivity() {
     private fun startFileTranscription(uri: Uri) {
         val langSpec = selectedDictateLangSpec()
         val useOnline = execMode == ExecutionMode.ONLINE
-        binding.fileProgress.visibility = View.VISIBLE
-        binding.btnStartFileTranscribe.isEnabled = false
+        isFileTranscribing.set(true)
+        filePlainText = ""
+        fileSrtText = ""
+        binding.etFileResult.setText("")
+        binding.tvFileError.visibility = View.GONE
+        binding.fileWaveformBox.visibility = View.VISIBLE
+        binding.fileWaveformView.setProgress(0f)
+        binding.tvFileProgressPct.text = "0%"
+        binding.tvFileProgressLabel.text = if (uiLang == "fa") "در حال استخراج امواج صوتی..." else "Decoding audio waveform..."
+        binding.btnStartFileTranscribe.text = if (uiLang == "fa") "توقف" else "Cancel"
 
         executor.execute {
+            var jobHandle = 0L
             try {
-                val text = if (useOnline) {
+                if (useOnline) {
                     val mime = contentResolver.getType(uri) ?: "audio/mpeg"
                     val bytes = contentResolver.openInputStream(uri)?.use { input ->
                         val out = ByteArrayOutputStream()
@@ -531,25 +617,103 @@ class MainActivity : AppCompatActivity() {
                         }
                         out.toByteArray()
                     } ?: error("Cannot read selected file.")
-                    GeminiClient.transcribeAudioFileBytes(applicationContext, bytes, mime, langSpec)
+
+                    runOnUiThread {
+                        binding.tvFileProgressLabel.text = if (uiLang == "fa") "ارسال به Gemini AI..." else "Transcribing via Gemini..."
+                        binding.fileWaveformView.setProgress(0.35f)
+                        binding.tvFileProgressPct.text = "35%"
+                    }
+                    val text = GeminiClient.transcribeAudioFileBytes(applicationContext, bytes, mime, langSpec)
+                    filePlainText = formatOut(text, langSpec)
+                    fileSrtText = ""
+                    runOnUiThread {
+                        binding.fileWaveformView.setProgress(1f)
+                        binding.tvFileProgressPct.text = "100%"
+                        binding.tvFileProgressLabel.text = if (uiLang == "fa") "تکمیل شد" else "Completed"
+                        updateFileResultView()
+                    }
                 } else {
                     val pcm = AudioDecoder.decodeTo16kMono(applicationContext, uri)
-                    AsrEngine.transcribeFilePcm(applicationContext, pcm, langSpec, 4)
-                }
+                    val peaks = AudioDecoder.computeWaveformPeaks(pcm, 56)
+                    runOnUiThread {
+                        binding.fileWaveformView.setPeaks(peaks)
+                        binding.tvFileProgressLabel.text = if (uiLang == "fa") "در حال رمزگشایی و Re-decode..." else "Transcribing & Re-decoding..."
+                    }
 
-                val formatted = formatOut(text, langSpec)
-                runOnUiThread {
-                    binding.etFileResult.setText(formatted)
-                    binding.fileProgress.visibility = View.GONE
-                    binding.btnStartFileTranscribe.isEnabled = true
+                    jobHandle = AsrEngine.startFileTranscription(applicationContext, pcm, langSpec, beamWidth)
+                    if (jobHandle == 0L) error("Offline ASR model failed to load.")
+
+                    val allWords = mutableListOf<WordTiming>()
+                    while (isFileTranscribing.get()) {
+                        val pieceJson = JSONObject(AsrEngine.nextFilePiece(jobHandle))
+                        val done = pieceJson.optBoolean("done", true)
+                        val progress = pieceJson.optDouble("progress", 0.0).toFloat()
+                        val wordsArr = pieceJson.optJSONArray("words")
+                        if (wordsArr != null) {
+                            for (i in 0 until wordsArr.length()) {
+                                val w = wordsArr.getJSONObject(i)
+                                allWords.add(
+                                    WordTiming(
+                                        text = w.optString("text"),
+                                        start = w.optDouble("start", 0.0).toFloat(),
+                                        end = w.optDouble("end", 0.0).toFloat(),
+                                        join = w.optBoolean("join", false)
+                                    )
+                                )
+                            }
+                        }
+                        val livePlain = formatOut(SrtFormatter.wordsToString(allWords), langSpec)
+                        filePlainText = livePlain
+                        runOnUiThread {
+                            binding.fileWaveformView.setProgress(progress)
+                            binding.tvFileProgressPct.text = "${(progress * 100).toInt()}%"
+                            if (fileViewMode == 0) {
+                                binding.etFileResult.setText(livePlain)
+                            }
+                        }
+                        if (done) break
+                    }
+
+                    fileSrtText = SrtFormatter.generateSrt(allWords)
+                    runOnUiThread {
+                        binding.fileWaveformView.setProgress(1f)
+                        binding.tvFileProgressPct.text = "100%"
+                        binding.tvFileProgressLabel.text = if (uiLang == "fa") "تکمیل شد" else "Completed"
+                        updateFileResultView()
+                    }
                 }
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
                 runOnUiThread {
-                    binding.fileProgress.visibility = View.GONE
-                    binding.btnStartFileTranscribe.isEnabled = true
-                    toast(e.message ?: "Transcription failed")
+                    binding.tvFileError.visibility = View.VISIBLE
+                    binding.tvFileError.text = e.message ?: "File transcription failed"
+                }
+            } finally {
+                if (jobHandle != 0L) AsrEngine.freeFileJob(jobHandle)
+                isFileTranscribing.set(false)
+                runOnUiThread {
+                    binding.btnStartFileTranscribe.text = if (uiLang == "fa") "شروع تبدیل" else "Transcribe"
                 }
             }
+        }
+    }
+
+    private fun updateFileResultView() {
+        val cyan = ContextCompat.getColor(this, R.color.voxa_cyan)
+        val muted = ContextCompat.getColor(this, R.color.voxa_text_secondary)
+        if (fileViewMode == 0) {
+            binding.btnFileViewText.setBackgroundResource(R.drawable.bg_voxa_input)
+            binding.btnFileViewText.setTextColor(cyan)
+            binding.btnFileViewSrt.setBackgroundColor(Color.TRANSPARENT)
+            binding.btnFileViewSrt.setTextColor(muted)
+            binding.etFileResult.setText(filePlainText)
+        } else {
+            binding.btnFileViewSrt.setBackgroundResource(R.drawable.bg_voxa_input)
+            binding.btnFileViewSrt.setTextColor(cyan)
+            binding.btnFileViewText.setBackgroundColor(Color.TRANSPARENT)
+            binding.btnFileViewText.setTextColor(muted)
+            binding.etFileResult.setText(
+                fileSrtText.ifBlank { if (uiLang == "fa") "زیرنویس SRT در حالت آفلاین تولید می‌شود." else "SRT is generated in Offline mode." }
+            )
         }
     }
 
@@ -585,14 +749,10 @@ class MainActivity : AppCompatActivity() {
                 if (info != null) {
                     pendingUpdate = info
                     binding.updateBanner.visibility = View.VISIBLE
-                    binding.tvUpdateBanner.text = if (uiLang == "fa") {
-                        "نسخه جدید v${info.latestVersion} منتشر شد!"
-                    } else {
-                        "VoxaLocal v${info.latestVersion} is available!"
-                    }
+                    binding.tvUpdateBanner.text = if (uiLang == "fa") "نسخه جدید v${info.latestVersion} منتشر شد!" else "VoxaLocal v${info.latestVersion} is available!"
                     binding.btnInstallUpdate.text = if (uiLang == "fa") "دانلود APK" else "Download APK"
                 } else if (!silent) {
-                    toast(if (uiLang == "fa") "شما از آخرین نسخه استفاده می‌کنید (v$currentVer)" else "You are on the latest version (v$currentVer)")
+                    toast(if (uiLang == "fa") "شما از آخرین نسخه استفاده می‌کنید (v$currentVer)" else "Up to date (v$currentVer)")
                 }
             }
         }
@@ -622,12 +782,12 @@ class MainActivity : AppCompatActivity() {
         if (execMode == ExecutionMode.OFFLINE) {
             binding.btnModeOffline.setBackgroundColor(activeBg)
             binding.btnModeOffline.setTextColor(emerald)
-            binding.btnModeOnline.setBackgroundColor(0x00000000)
+            binding.btnModeOnline.setBackgroundColor(Color.TRANSPARENT)
             binding.btnModeOnline.setTextColor(muted)
         } else {
             binding.btnModeOnline.setBackgroundColor(activeBg)
             binding.btnModeOnline.setTextColor(cyan)
-            binding.btnModeOffline.setBackgroundColor(0x00000000)
+            binding.btnModeOffline.setBackgroundColor(Color.TRANSPARENT)
             binding.btnModeOffline.setTextColor(muted)
         }
     }
@@ -635,11 +795,11 @@ class MainActivity : AppCompatActivity() {
     private fun refreshEngineStatus() {
         binding.tvEngineStatus.text = when {
             execMode == ExecutionMode.ONLINE ->
-                if (uiLang == "fa") "موتور فعال: آنلاین (Gemini AI)" else "Active Engine: Online (Gemini AI)"
+                if (uiLang == "fa") "آنلاین • Gemini AI" else "Online • Gemini AI"
             modelsReady ->
-                if (uiLang == "fa") "موتور فعال: آفلاین (TinyASR آماده)" else "Active Engine: Offline (TinyASR Ready)"
+                if (uiLang == "fa") "آفلاین • TinyASR آماده" else "Offline • TinyASR Ready"
             else ->
-                if (uiLang == "fa") "در حال آماده‌سازی مدل آفلاین..." else "Preparing offline model..."
+                if (uiLang == "fa") "در حال آماده‌سازی مدل..." else "Preparing model..."
         }
     }
 
@@ -662,7 +822,7 @@ class MainActivity : AppCompatActivity() {
             if (ready) "مدل‌های آفلاین (en-fa.tzf + Silero VAD v5): نصب و آماده"
             else "در حال استخراج مدل‌های آفلاین..."
         } else {
-            if (ready) "Offline Models (en-fa.tzf + Silero VAD v5): Installed & Ready"
+            if (ready) "Offline Models (en-fa.tzf + Silero VAD v5): Ready"
             else "Extracting bundled offline models..."
         }
     }
@@ -673,21 +833,22 @@ class MainActivity : AppCompatActivity() {
         binding.btnToggleLang.text = if (fa) "FA" else "EN"
         binding.btnModeOffline.text = if (fa) "آفلاین" else "Offline"
 
+        binding.btnToggleBeam.text = if (beamWidth == 4) {
+            if (fa) "دقیق (B4)" else "Accurate"
+        } else {
+            if (fa) "سریع (B1)" else "Fast"
+        }
+
         binding.navDictate.text = if (fa) "دیکته" else "Dictate"
         binding.navFiles.text = if (fa) "فایل" else "Files"
         binding.navHistory.text = if (fa) "تاریخچه" else "History"
         binding.navSettings.text = if (fa) "تنظیمات" else "Settings"
 
-        binding.tvMicHint.text = if (isRecording.get()) {
-            if (fa) "در حال شنیدن... برای توقف لمس کنید" else "Listening... Tap to stop"
-        } else {
-            if (fa) "برای شروع ضبط ضربه بزنید" else "Tap microphone to start dictating"
-        }
-        binding.etTranscript.hint = if (fa) "متن گفتار شما اینجا ظاهر می‌شود..." else "Your speech transcript will appear here..."
+        binding.etTranscript.hint = if (fa) "دکمه میکروفون را بزنید؛ گفتار شما با موج آبی به‌صورت زنده تبدیل و بازرمزگشایی می‌شود..." else "Tap the mic; your speech streams live with full-context re-decoding..."
         binding.btnRefineGemini.text = if (rawBeforeRefine != null) {
             if (fa) "بازگشت" else "Undo"
         } else {
-            if (fa) "پالایش AI" else "Refine AI"
+            if (fa) "پالایش" else "Refine"
         }
         binding.btnCopyTranscript.text = if (fa) "کپی" else "Copy"
         binding.btnShareTranscript.text = if (fa) "اشتراک" else "Share"
@@ -698,8 +859,13 @@ class MainActivity : AppCompatActivity() {
             binding.tvFileSelected.text = if (fa) "فایلی انتخاب نشده (یا از تلگرام Share کنید)" else "No file selected (or Share from Telegram)"
         }
         binding.btnPickAudioFile.text = if (fa) "انتخاب فایل" else "Pick Audio"
-        binding.btnStartFileTranscribe.text = if (fa) "شروع تبدیل" else "Transcribe"
-        binding.btnFileCopy.text = if (fa) "کپی متن" else "Copy"
+        if (!isFileTranscribing.get()) {
+            binding.btnStartFileTranscribe.text = if (fa) "شروع تبدیل" else "Transcribe"
+        }
+        binding.btnFileViewText.text = if (fa) "متن کامل" else "Transcript"
+        binding.btnFileViewSrt.text = if (fa) "زیرنویس SRT" else "SRT"
+        binding.btnFileCopy.text = if (fa) "کپی" else "Copy"
+        binding.btnFileShare.text = if (fa) "اشتراک" else "Share"
         binding.btnFileSave.text = if (fa) "ذخیره" else "Save"
 
         binding.etSearchHistory.hint = if (fa) "جستجو در تاریخچه..." else "Search transcripts..."
@@ -716,6 +882,7 @@ class MainActivity : AppCompatActivity() {
         refreshEngineStatus()
         refreshGeminiCard()
         refreshOfflineModelsCard()
+        updateFileResultView()
     }
 
     private fun resolveFileName(uri: Uri): String {
@@ -757,8 +924,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
-            val view = LayoutInflater.from(parent.context)
-                .inflate(R.layout.item_history, parent, false)
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_history, parent, false)
             return VH(view)
         }
 

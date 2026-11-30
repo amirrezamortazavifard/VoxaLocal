@@ -11,5 +11,7 @@ object NativeAsr {
     external fun nativePushAudio(sessionHandle: Long, pcm: FloatArray): String
     external fun nativeFinishSession(sessionHandle: Long): String
     external fun nativeFreeSession(sessionHandle: Long)
-    external fun nativeTranscribeFile(handle: Long, pcm: FloatArray, langs: String, beam: Int): String
+    external fun nativeStartFileTranscription(handle: Long, pcm: FloatArray, langs: String, beam: Int): Long
+    external fun nativeNextFilePiece(jobHandle: Long): String
+    external fun nativeFreeFileJob(jobHandle: Long)
 }

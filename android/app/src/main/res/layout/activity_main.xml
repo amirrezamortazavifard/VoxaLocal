@@ -1,25 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/rootContainer"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/voxa_bg_primary"
     android:orientation="vertical">
 
-    <!-- Top Branded Header -->
+    <!-- Minimal Top Header -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@color/voxa_bg_secondary"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
+        android:paddingHorizontal="16dp"
         android:paddingVertical="10dp">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:contentDescription="VoxaLocal"
             android:src="@drawable/ic_voxalocal_logo" />
 
@@ -47,7 +46,7 @@
                 android:textSize="10sp" />
         </LinearLayout>
 
-        <!-- Offline / Online Mode Pill Switcher -->
+        <!-- Offline / Online Pill -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -59,7 +58,7 @@
                 android:id="@+id/btnModeOffline"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="10dp"
+                android:paddingHorizontal="11dp"
                 android:paddingVertical="5dp"
                 android:text="آفلاین"
                 android:textSize="11sp"
@@ -69,7 +68,7 @@
                 android:id="@+id/btnModeOnline"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:paddingHorizontal="10dp"
+                android:paddingHorizontal="11dp"
                 android:paddingVertical="5dp"
                 android:text="Gemini"
                 android:textSize="11sp"
@@ -100,7 +99,7 @@
         android:id="@+id/updateBanner"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginHorizontal="12dp"
+        android:layout_marginHorizontal="14dp"
         android:layout_marginTop="10dp"
         android:background="@drawable/bg_voxa_card"
         android:gravity="center_vertical"
@@ -119,177 +118,186 @@
         <Button
             android:id="@+id/btnInstallUpdate"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="34dp"
             android:backgroundTint="@color/voxa_emerald"
             android:textColor="@color/voxa_bg_primary"
             android:textSize="11sp"
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Main Tab Content Container -->
+    <!-- Main Content -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
 
-        <!-- TAB 1: DICTATE -->
-        <ScrollView
+        <!-- TAB 1: LIVE DICTATION (Minimal Desktop-Inspired) -->
+        <LinearLayout
             android:id="@+id/tabDictate"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:fillViewport="true"
+            android:orientation="vertical"
             android:padding="14dp">
 
+            <!-- Minimal Visualizer Card -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical">
+                android:background="@drawable/bg_voxa_card"
+                android:orientation="vertical"
+                android:padding="14dp">
 
-                <!-- Status + Language Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/bg_voxa_card"
-                    android:orientation="vertical"
-                    android:padding="14dp">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:id="@+id/tvEngineStatus"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                        android:layout_weight="1"
+                        android:textColor="@color/voxa_text_secondary"
+                        android:textSize="11sp" />
 
-                        <TextView
-                            android:id="@+id/tvEngineStatus"
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:textColor="@color/voxa_text_secondary"
-                            android:textSize="12sp" />
-
-                        <Spinner
-                            android:id="@+id/spinnerDictateLang"
-                            android:layout_width="wrap_content"
-                            android:layout_height="34dp"
-                            android:background="@drawable/bg_voxa_input"
-                            android:paddingHorizontal="8dp" />
-                    </LinearLayout>
-
-                    <!-- Audio Level Progress -->
-                    <ProgressBar
-                        android:id="@+id/audioLevelBar"
-                        style="?android:attr/progressBarStyleHorizontal"
-                        android:layout_width="match_parent"
-                        android:layout_height="6dp"
-                        android:layout_marginTop="12dp"
-                        android:max="100"
-                        android:progress="0"
-                        android:progressTint="@color/voxa_cyan" />
-
-                    <!-- Mic Control -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <TextView
+                        android:id="@+id/tvDictateTimer"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:gravity="center"
-                        android:orientation="vertical">
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_voxa_input"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="3dp"
+                        android:text="00:00"
+                        android:textColor="@color/voxa_cyan"
+                        android:textSize="11sp" />
 
-                        <ImageButton
-                            android:id="@+id/btnMicToggle"
-                            android:layout_width="76dp"
-                            android:layout_height="76dp"
-                            android:background="@drawable/bg_mic_idle"
-                            android:contentDescription="Mic"
-                            android:src="@android:drawable/ic_btn_speak_now"
-                            android:tint="@color/voxa_bg_primary" />
+                    <TextView
+                        android:id="@+id/btnToggleBeam"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_voxa_input"
+                        android:paddingHorizontal="8dp"
+                        android:paddingVertical="4dp"
+                        android:textColor="@color/voxa_emerald"
+                        android:textSize="11sp" />
 
-                        <TextView
-                            android:id="@+id/tvMicHint"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
-                            android:textColor="@color/voxa_text_secondary"
-                            android:textSize="12sp" />
-                    </LinearLayout>
+                    <Spinner
+                        android:id="@+id/spinnerDictateLang"
+                        android:layout_width="wrap_content"
+                        android:layout_height="30dp"
+                        android:background="@drawable/bg_voxa_input"
+                        android:paddingHorizontal="6dp" />
                 </LinearLayout>
 
-                <!-- Transcript Editor Card -->
-                <LinearLayout
+                <!-- Glowing Cyan/Blue Dual-Sine Orb Wave -->
+                <com.voxlocal.android.ui.GlowingWaveView
+                    android:id="@+id/glowingWaveView"
+                    android:layout_width="match_parent"
+                    android:layout_height="88dp"
+                    android:layout_marginTop="8dp" />
+
+                <TextView
+                    android:id="@+id/tvReDecodeBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center"
+                    android:layout_marginTop="4dp"
+                    android:textColor="@color/voxa_cyan"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Clean Spacious Transcript Area -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="12dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_voxa_card"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <EditText
+                    android:id="@+id/etTranscript"
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
-                    android:layout_marginTop="12dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_voxa_card"
-                    android:orientation="vertical"
-                    android:padding="14dp">
+                    android:background="@android:color/transparent"
+                    android:gravity="top|start"
+                    android:inputType="textMultiLine|textCapSentences"
+                    android:lineSpacingExtra="6dp"
+                    android:padding="4dp"
+                    android:textColor="@color/voxa_text_primary"
+                    android:textColorHint="@color/voxa_text_secondary"
+                    android:textSize="15sp" />
 
-                    <EditText
-                        android:id="@+id/etTranscript"
-                        android:layout_width="match_parent"
-                        android:layout_height="0dp"
+                <!-- Floating Pill Control Bar -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_voxa_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:padding="6dp">
+
+                    <ImageButton
+                        android:id="@+id/btnMicToggle"
+                        android:layout_width="46dp"
+                        android:layout_height="46dp"
+                        android:background="@drawable/bg_mic_idle"
+                        android:contentDescription="Mic"
+                        android:src="@android:drawable/ic_btn_speak_now"
+                        android:tint="@color/voxa_bg_primary" />
+
+                    <Button
+                        android:id="@+id/btnRefineGemini"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
                         android:layout_weight="1"
-                        android:background="@drawable/bg_voxa_input"
-                        android:gravity="top|start"
-                        android:inputType="textMultiLine|textCapSentences"
-                        android:lineSpacingExtra="5dp"
-                        android:minHeight="170dp"
-                        android:padding="12dp"
+                        android:backgroundTint="@color/voxa_surface_elevated"
+                        android:textColor="@color/voxa_emerald"
+                        android:textSize="11sp" />
+
+                    <Button
+                        android:id="@+id/btnCopyTranscript"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/voxa_surface_elevated"
                         android:textColor="@color/voxa_text_primary"
-                        android:textColorHint="@color/voxa_text_secondary"
-                        android:textSize="15sp" />
+                        android:textSize="11sp" />
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
+                    <Button
+                        android:id="@+id/btnShareTranscript"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/voxa_surface_elevated"
+                        android:textColor="@color/voxa_text_primary"
+                        android:textSize="11sp" />
 
-                        <Button
-                            android:id="@+id/btnRefineGemini"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:backgroundTint="@color/voxa_surface_elevated"
-                            android:textColor="@color/voxa_emerald"
-                            android:textSize="11sp" />
-
-                        <Button
-                            android:id="@+id/btnCopyTranscript"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:backgroundTint="@color/voxa_surface_elevated"
-                            android:textColor="@color/voxa_text_primary"
-                            android:textSize="11sp" />
-
-                        <Button
-                            android:id="@+id/btnShareTranscript"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:backgroundTint="@color/voxa_surface_elevated"
-                            android:textColor="@color/voxa_text_primary"
-                            android:textSize="11sp" />
-
-                        <Button
-                            android:id="@+id/btnSaveTranscript"
-                            android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_weight="1"
-                            android:backgroundTint="@color/voxa_cyan_dark"
-                            android:textColor="@color/voxa_bg_primary"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                    <Button
+                        android:id="@+id/btnSaveTranscript"
+                        android:layout_width="0dp"
+                        android:layout_height="38dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:backgroundTint="@color/voxa_cyan_dark"
+                        android:textColor="@color/voxa_bg_primary"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
             </LinearLayout>
-        </ScrollView>
+        </LinearLayout>
 
-        <!-- TAB 2: FILE TRANSCRIPTION -->
+        <!-- TAB 2: FILE TRANSCRIPTION (Desktop-Inspired with Waveform + SRT) -->
         <ScrollView
             android:id="@+id/tabFiles"
             android:layout_width="match_parent"
@@ -315,27 +323,27 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:textColor="@color/voxa_text_primary"
-                        android:textSize="15sp"
+                        android:textSize="14sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tvFileSelected"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="4dp"
                         android:textColor="@color/voxa_text_secondary"
                         android:textSize="12sp" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="10dp"
                         android:orientation="horizontal">
 
                         <Button
                             android:id="@+id/btnPickAudioFile"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="40dp"
                             android:layout_marginEnd="8dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_surface_elevated"
@@ -345,7 +353,7 @@
                         <Button
                             android:id="@+id/btnStartFileTranscribe"
                             android:layout_width="0dp"
-                            android:layout_height="44dp"
+                            android:layout_height="40dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_cyan_dark"
                             android:textColor="@color/voxa_bg_primary"
@@ -353,16 +361,59 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <ProgressBar
-                        android:id="@+id/fileProgress"
-                        android:layout_width="wrap_content"
+                    <!-- Telegram-style Waveform Timeline -->
+                    <LinearLayout
+                        android:id="@+id/fileWaveformBox"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_gravity="center"
-                        android:layout_marginTop="10dp"
-                        android:indeterminateTint="@color/voxa_cyan"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_voxa_input"
+                        android:orientation="vertical"
+                        android:padding="10dp"
+                        android:visibility="gone">
+
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvFileProgressLabel"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:textColor="@color/voxa_cyan"
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:id="@+id/tvFileProgressPct"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="0%"
+                                android:textColor="@color/voxa_text_secondary"
+                                android:textSize="11sp" />
+                        </LinearLayout>
+
+                        <com.voxlocal.android.ui.FileWaveformView
+                            android:id="@+id/fileWaveformView"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginTop="8dp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvFileError"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/voxa_rose"
+                        android:textSize="12sp"
                         android:visibility="gone" />
                 </LinearLayout>
 
+                <!-- Result Card with Text / SRT Tabs -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -371,6 +422,36 @@
                     android:orientation="vertical"
                     android:padding="14dp">
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btnFileViewText"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_voxa_input"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="5dp"
+                            android:textColor="@color/voxa_cyan"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/btnFileViewSrt"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="6dp"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="5dp"
+                            android:textColor="@color/voxa_text_secondary"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+
                     <EditText
                         android:id="@+id/etFileResult"
                         android:layout_width="match_parent"
@@ -378,6 +459,7 @@
                         android:background="@drawable/bg_voxa_input"
                         android:gravity="top|start"
                         android:inputType="textMultiLine"
+                        android:lineSpacingExtra="5dp"
                         android:padding="12dp"
                         android:textColor="@color/voxa_text_primary"
                         android:textSize="14sp" />
@@ -391,21 +473,31 @@
                         <Button
                             android:id="@+id/btnFileCopy"
                             android:layout_width="0dp"
-                            android:layout_height="40dp"
-                            android:layout_marginEnd="8dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_surface_elevated"
                             android:textColor="@color/voxa_text_primary"
-                            android:textSize="12sp" />
+                            android:textSize="11sp" />
+
+                        <Button
+                            android:id="@+id/btnFileShare"
+                            android:layout_width="0dp"
+                            android:layout_height="38dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:backgroundTint="@color/voxa_surface_elevated"
+                            android:textColor="@color/voxa_text_primary"
+                            android:textSize="11sp" />
 
                         <Button
                             android:id="@+id/btnFileSave"
                             android:layout_width="0dp"
-                            android:layout_height="40dp"
+                            android:layout_height="38dp"
                             android:layout_weight="1"
                             android:backgroundTint="@color/voxa_cyan_dark"
                             android:textColor="@color/voxa_bg_primary"
-                            android:textSize="12sp"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
                 </LinearLayout>
@@ -470,7 +562,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <!-- Gemini API Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -598,7 +689,6 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <!-- Offline Models & Updates Card -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -627,15 +717,15 @@
         </ScrollView>
     </FrameLayout>
 
-    <!-- Bottom Navigation -->
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
         android:background="@color/voxa_border" />
 
+    <!-- Minimal Bottom Navigation -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="58dp"
+        android:layout_height="56dp"
         android:background="@color/voxa_bg_secondary"
         android:gravity="center"
         android:orientation="horizontal">

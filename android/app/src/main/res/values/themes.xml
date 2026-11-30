@@ -4,6 +4,8 @@
         <item name="android:windowBackground">@color/voxa_bg_primary</item>
         <item name="android:statusBarColor">@color/voxa_bg_secondary</item>
         <item name="android:navigationBarColor">@color/voxa_bg_secondary</item>
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="fontFamily">@font/vazirmatn</item>
         <item name="colorPrimary">@color/voxa_cyan</item>
         <item name="colorOnPrimary">@color/voxa_bg_primary</item>
         <item name="colorSurface">@color/voxa_surface</item>

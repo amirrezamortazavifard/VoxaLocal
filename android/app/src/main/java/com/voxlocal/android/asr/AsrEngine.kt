@@ -116,9 +116,18 @@ object AsrEngine {
         if (sessionHandle != 0L) NativeAsr.nativeFreeSession(sessionHandle)
     }
 
-    fun transcribeFilePcm(context: Context, pcm: FloatArray, langs: String, beam: Int = 4): String {
+    fun startFileTranscription(context: Context, pcm: FloatArray, langs: String, beam: Int = 4): Long {
         val h = getHandle(context)
-        if (h == 0L) return ""
-        return NativeAsr.nativeTranscribeFile(h, pcm, langs, beam)
+        if (h == 0L) return 0L
+        return NativeAsr.nativeStartFileTranscription(h, pcm, langs, beam)
+    }
+
+    fun nextFilePiece(jobHandle: Long): String {
+        if (jobHandle == 0L) return """{"done":true,"progress":1.0,"currentSecs":0.0,"totalSecs":0.0,"words":[]}"""
+        return NativeAsr.nativeNextFilePiece(jobHandle)
+    }
+
+    fun freeFileJob(jobHandle: Long) {
+        if (jobHandle != 0L) NativeAsr.nativeFreeFileJob(jobHandle)
     }
 }
