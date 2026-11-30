@@ -30,6 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -108,12 +109,18 @@ class MainActivity : AppCompatActivity() {
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        val uiPrefs = getSharedPreferences("voxalocal_ui", MODE_PRIVATE)
+        val isDark = uiPrefs.getBoolean("dark_theme", true)
+        AppCompatDelegate.setDefaultNightMode(
+            if (isDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
         super.onCreate(savedInstanceState)
         binding = ActivityMainBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
         historyDb = HistoryDbHelper(this)
-        uiLang = getSharedPreferences("voxalocal_ui", MODE_PRIVATE).getString("lang", "fa") ?: "fa"
+        uiLang = uiPrefs.getString("lang", "fa") ?: "fa"
+        binding.btnToggleTheme.text = if (isDark) "☀️" else "🌙"
         execMode = GeminiClient.getExecutionMode(this)
 
         setupSpinners()
@@ -202,6 +209,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupListeners() {
+        binding.btnToggleTheme.setOnClickListener {
+            val prefs = getSharedPreferences("voxalocal_ui", MODE_PRIVATE)
+            val nextDark = !prefs.getBoolean("dark_theme", true)
+            prefs.edit().putBoolean("dark_theme", nextDark).apply()
+            AppCompatDelegate.setDefaultNightMode(
+                if (nextDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+            )
+            recreate()
+        }
+
         binding.btnToggleLang.setOnClickListener {
             uiLang = if (uiLang == "fa") "en" else "fa"
             getSharedPreferences("voxalocal_ui", MODE_PRIVATE).edit().putString("lang", uiLang).apply()
@@ -442,7 +459,7 @@ class MainActivity : AppCompatActivity() {
         if (cNorm.isNotEmpty()) {
             ssb.append(cNorm)
             ssb.setSpan(
-                ForegroundColorSpan(Color.parseColor("#F1F5F9")),
+                ForegroundColorSpan(ContextCompat.getColor(this, R.color.voxa_text_primary)),
                 0,
                 ssb.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -453,7 +470,7 @@ class MainActivity : AppCompatActivity() {
             val start = ssb.length
             ssb.append(pNorm)
             ssb.setSpan(
-                ForegroundColorSpan(Color.parseColor("#22D3EE")),
+                ForegroundColorSpan(ContextCompat.getColor(this, R.color.voxa_cyan)),
                 start,
                 ssb.length,
                 Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
@@ -568,7 +585,7 @@ class MainActivity : AppCompatActivity() {
                     val finalTxt = formatOut(committed.toString(), langSpec)
                     runOnUiThread {
                         binding.etTranscript.setText(finalTxt)
-                        binding.etTranscript.setTextColor(Color.parseColor("#F1F5F9"))
+                        binding.etTranscript.setTextColor(ContextCompat.getColor(this, R.color.voxa_text_primary))
                     }
                 }
             } catch (e: Exception) {

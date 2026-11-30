@@ -76,10 +76,22 @@
         </LinearLayout>
 
         <TextView
-            android:id="@+id/btnToggleLang"
+            android:id="@+id/btnToggleTheme"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
+            android:background="@drawable/bg_voxa_input"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="6dp"
+            android:text="🌙"
+            android:textColor="@color/voxa_cyan"
+            android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/btnToggleLang"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
             android:background="@drawable/bg_voxa_input"
             android:paddingHorizontal="9dp"
             android:paddingVertical="6dp"
@@ -536,7 +548,7 @@
                     android:id="@+id/btnClearHistory"
                     android:layout_width="wrap_content"
                     android:layout_height="42dp"
-                    android:backgroundTint="#3F1D28"
+                    android:backgroundTint="@color/voxa_danger_bg"
                     android:textColor="@color/voxa_rose"
                     android:textSize="11sp" />
             </LinearLayout>
@@ -619,7 +631,7 @@
                             android:id="@+id/btnDeleteGeminiKey"
                             android:layout_width="wrap_content"
                             android:layout_height="36dp"
-                            android:backgroundTint="#3F1D28"
+                            android:backgroundTint="@color/voxa_danger_bg"
                             android:textColor="@color/voxa_rose"
                             android:textSize="11sp" />
                     </LinearLayout>

@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.VoxaLocal" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Theme.VoxaLocal" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:windowBackground">@color/voxa_bg_primary</item>
         <item name="android:statusBarColor">@color/voxa_bg_secondary</item>
         <item name="android:navigationBarColor">@color/voxa_bg_secondary</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:fontFamily">@font/vazirmatn</item>
         <item name="fontFamily">@font/vazirmatn</item>
         <item name="colorPrimary">@color/voxa_cyan</item>

@@ -114,7 +114,8 @@ class GlowingWaveView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, orbRadius * 1.65f, glowPaint)
 
         // Outer crisp ring
-        ringPaint.color = if (isRecording) Color.argb(145, 34, 211, 238) else Color.argb(65, 255, 255, 255)
+        val idleRing = androidx.core.content.ContextCompat.getColor(context, com.voxlocal.android.R.color.voxa_border)
+        ringPaint.color = if (isRecording) Color.argb(165, 6, 182, 212) else idleRing
         canvas.drawCircle(cx, cy, orbRadius * (1f + if (isRecording) activeEnergy * 0.08f else 0f), ringPaint)
 
         // Dual Gaussian-enveloped sine waves

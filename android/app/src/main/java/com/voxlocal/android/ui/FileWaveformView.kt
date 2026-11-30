@@ -2,11 +2,12 @@ package com.voxlocal.android.ui
 
 import android.content.Context
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.View
+import androidx.core.content.ContextCompat
+import com.voxlocal.android.R
 
 /**
  * Telegram-style variable-height vertical waveform bars for File Transcription.
@@ -21,10 +22,10 @@ class FileWaveformView @JvmOverloads constructor(
     private var progress: Float = 0f
 
     private val donePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#22D3EE")
+        color = ContextCompat.getColor(context, R.color.voxa_cyan)
     }
     private val pendingPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#334155")
+        color = ContextCompat.getColor(context, R.color.voxa_border)
     }
     private val rect = RectF()
 
