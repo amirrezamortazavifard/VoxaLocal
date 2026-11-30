@@ -431,6 +431,7 @@ fn run_capture_processing_loop(
 
                             asr_engine.feed_audio(resampled_16k);
 
+                            #[cfg(not(any(target_os = "android", target_os = "ios")))]
                             if !auto_stop_dispatched
                                 && vocal_cfg.auto_stop_on_silence
                                 && heard_speech
