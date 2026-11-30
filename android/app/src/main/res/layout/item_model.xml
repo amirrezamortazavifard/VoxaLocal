@@ -12,6 +12,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
+        android:layout_marginEnd="10dp"
         android:layout_weight="1"
         android:orientation="vertical">
 
@@ -19,6 +20,7 @@
             android:id="@+id/tvModelTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
             android:textColor="@color/voxa_text_primary"
             android:textSize="12sp"
             android:textStyle="bold" />
@@ -28,6 +30,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
+            android:textAlignment="viewStart"
             android:textColor="@color/voxa_text_secondary"
             android:textSize="11sp" />
     </LinearLayout>

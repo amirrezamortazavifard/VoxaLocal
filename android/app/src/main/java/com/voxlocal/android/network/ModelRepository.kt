@@ -83,84 +83,58 @@ object ModelRepository {
         installed: Map<String, com.voxlocal.android.asr.InstalledModel>,
         activeName: String
     ): List<RemoteModelItem> {
-        val conn = (URL(MODELS_API).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 8_000
-            readTimeout = 12_000
-            setRequestProperty("User-Agent", "VoxaLocal-Android")
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
-
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("GitHub API HTTP $code")
-            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val arr = JSONArray(body)
-            val items = mutableListOf<RemoteModelItem>()
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                if (obj.optString("type") != "file") continue
-                val name = obj.optString("name")
-                if (!name.endsWith(".tzf") && !name.endsWith(".tzf.gz")) continue
-                val clean = name.removeSuffix(".gz")
-                val dl = obj.optString("download_url")
-                if (dl.isBlank()) continue
-                val (fa, en) = describe(clean)
-                items.add(
-                    RemoteModelItem(
-                        name = name,
-                        cleanName = clean,
-                        titleFa = fa,
-                        titleEn = en,
-                        sizeBytes = obj.optLong("size", 0L),
-                        downloadUrl = dl,
-                        isInstalled = installed.containsKey(clean),
-                        isActive = clean == activeName
-                    )
+        val body = ProDownloader.fetchText(MODELS_API, "application/vnd.github+json")
+        val arr = JSONArray(body)
+        val items = mutableListOf<RemoteModelItem>()
+        for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            if (obj.optString("type") != "file") continue
+            val name = obj.optString("name")
+            if (!name.endsWith(".tzf") && !name.endsWith(".tzf.gz")) continue
+            val clean = name.removeSuffix(".gz")
+            val dl = obj.optString("download_url")
+            if (dl.isBlank()) continue
+            val (fa, en) = describe(clean)
+            items.add(
+                RemoteModelItem(
+                    name = name,
+                    cleanName = clean,
+                    titleFa = fa,
+                    titleEn = en,
+                    sizeBytes = obj.optLong("size", 0L),
+                    downloadUrl = dl,
+                    isInstalled = installed.containsKey(clean),
+                    isActive = clean == activeName
                 )
-            }
-            return items
-        } finally {
-            conn.disconnect()
+            )
         }
+        return items
     }
 
     private fun fetchFromGitHubWeb(
         installed: Map<String, com.voxlocal.android.asr.InstalledModel>,
         activeName: String
     ): List<RemoteModelItem> {
-        val conn = (URL(MODELS_WEB).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 15_000
-            readTimeout = 20_000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Android) VoxaLocal")
+        val html = ProDownloader.fetchText(MODELS_WEB, "text/html")
+        val regex = Regex("""([A-Za-z0-9_.-]+\.tzf(?:\.gz)?)""")
+        val seen = linkedSetOf<String>()
+        for (m in regex.findAll(html)) {
+            seen.add(m.groupValues[1])
         }
-        try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("GitHub Web HTTP $code")
-            val html = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val regex = Regex("""([A-Za-z0-9_.-]+\.tzf(?:\.gz)?)""")
-            val seen = linkedSetOf<String>()
-            for (m in regex.findAll(html)) {
-                seen.add(m.groupValues[1])
-            }
-            val sizeMap = KNOWN_MODELS.toMap()
-            return seen.sorted().map { name ->
-                val clean = name.removeSuffix(".gz")
-                val (fa, en) = describe(clean)
-                RemoteModelItem(
-                    name = name,
-                    cleanName = clean,
-                    titleFa = fa,
-                    titleEn = en,
-                    sizeBytes = sizeMap[name] ?: 30_000_000L,
-                    downloadUrl = "$MODELS_RAW_BASE$name",
-                    isInstalled = installed.containsKey(clean),
-                    isActive = clean == activeName
-                )
-            }
-        } finally {
-            conn.disconnect()
+        val sizeMap = KNOWN_MODELS.toMap()
+        return seen.sorted().map { name ->
+            val clean = name.removeSuffix(".gz")
+            val (fa, en) = describe(clean)
+            RemoteModelItem(
+                name = name,
+                cleanName = clean,
+                titleFa = fa,
+                titleEn = en,
+                sizeBytes = sizeMap[name] ?: 30_000_000L,
+                downloadUrl = "$MODELS_RAW_BASE$name",
+                isInstalled = installed.containsKey(clean),
+                isActive = clean == activeName
+            )
         }
     }
 
@@ -169,76 +143,65 @@ object ModelRepository {
         item: RemoteModelItem,
         onProgress: (Int) -> Unit
     ) {
-        val urls = linkedSetOf(item.downloadUrl, "$MODELS_RAW_BASE${item.name}")
-        var rawBytes: ByteArray? = null
-        var lastErr: Exception? = null
-
-        for (urlStr in urls) {
-            try {
-                rawBytes = downloadBytesWithProgress(urlStr, item.sizeBytes, onProgress)
-                break
-            } catch (err: Exception) {
-                lastErr = err
-            }
-        }
-
-        if (rawBytes == null) {
-            throw lastErr ?: IllegalStateException("Download failed")
-        }
-
-        val finalBytes = if (rawBytes.size >= 2 && rawBytes[0] == 0x1F.toByte() && rawBytes[1] == 0x8B.toByte()) {
-            GZIPInputStream(ByteArrayInputStream(rawBytes)).use { it.readBytes() }
-        } else {
-            rawBytes
-        }
-
-        if (finalBytes.size < 4) throw IllegalStateException("Downloaded model is invalid.")
-        val magic = String(finalBytes, 0, 4, Charsets.US_ASCII)
-        if (!magic.startsWith("TZF")) {
-            throw IllegalStateException("Invalid TinyASR model header: $magic")
-        }
+        val mirrors = linkedSetOf(
+            item.downloadUrl,
+            "https://raw.githubusercontent.com/amirrezamortazavifard/VoxaLocal/main/models/${item.name}",
+            "$MODELS_RAW_BASE${item.name}",
+            "https://cdn.jsdelivr.net/gh/amirrezamortazavifard/VoxaLocal@main/models/${item.name}",
+            "https://fastly.jsdelivr.net/gh/amirrezamortazavifard/VoxaLocal@main/models/${item.name}"
+        ).toList()
 
         val dest = File(AsrEngine.modelDir(context), item.cleanName)
-        val tmp = File(dest.parentFile, "${item.cleanName}.tmp")
-        FileOutputStream(tmp).use { it.write(finalBytes) }
-        if (dest.exists()) dest.delete()
-        tmp.renameTo(dest)
-        onProgress(100)
-    }
+        val downloadTmp = File(dest.parentFile, "${item.cleanName}.dl.tmp")
+        val extractTmp = File(dest.parentFile, "${item.cleanName}.tmp")
 
-    private fun downloadBytesWithProgress(
-        urlStr: String,
-        fallbackSizeBytes: Long,
-        onProgress: (Int) -> Unit
-    ): ByteArray {
-        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            connectTimeout = 15_000
-            readTimeout = 60_000
-            setRequestProperty("User-Agent", "Mozilla/5.0 (Android) VoxaLocal")
-        }
         try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("Download failed: HTTP $code")
-            val total = conn.contentLengthLong.coerceAtLeast(fallbackSizeBytes)
-            val out = ByteArrayOutputStream()
-            conn.inputStream.use { input ->
-                val buf = ByteArray(32 * 1024)
-                var downloaded = 0L
-                while (true) {
-                    val n = input.read(buf)
-                    if (n <= 0) break
-                    out.write(buf, 0, n)
-                    downloaded += n
-                    if (total > 0) {
-                        onProgress(((downloaded * 100) / total).toInt().coerceIn(0, 99))
+            ProDownloader.downloadToFile(mirrors, downloadTmp, item.sizeBytes) { prog ->
+                onProgress(prog.percent.coerceIn(0, 95))
+            }
+
+            if (downloadTmp.length() < 4) {
+                throw IllegalStateException("Downloaded model is empty or corrupt.")
+            }
+
+            val header2 = ByteArray(2)
+            downloadTmp.inputStream().use { it.read(header2) }
+            val isGzip = header2[0] == 0x1F.toByte() && header2[1] == 0x8B.toByte()
+
+            if (isGzip) {
+                GZIPInputStream(downloadTmp.inputStream().buffered(32 * 1024)).use { gzin ->
+                    FileOutputStream(extractTmp).use { fos ->
+                        val buf = ByteArray(32 * 1024)
+                        while (true) {
+                            val n = gzin.read(buf)
+                            if (n <= 0) break
+                            fos.write(buf, 0, n)
+                        }
+                        fos.fd.sync()
                     }
                 }
+                downloadTmp.delete()
+            } else {
+                if (extractTmp.exists()) extractTmp.delete()
+                downloadTmp.renameTo(extractTmp)
             }
-            return out.toByteArray()
+
+            val magicBytes = ByteArray(4)
+            extractTmp.inputStream().use { it.read(magicBytes) }
+            val magic = String(magicBytes, Charsets.US_ASCII)
+            if (!magic.startsWith("TZF")) {
+                throw IllegalStateException("Invalid TinyASR model header: $magic")
+            }
+
+            if (dest.exists()) dest.delete()
+            if (!extractTmp.renameTo(dest)) {
+                extractTmp.copyTo(dest, overwrite = true)
+                extractTmp.delete()
+            }
+            onProgress(100)
         } finally {
-            conn.disconnect()
+            if (downloadTmp.exists()) downloadTmp.delete()
+            if (extractTmp.exists()) extractTmp.delete()
         }
     }
 }
