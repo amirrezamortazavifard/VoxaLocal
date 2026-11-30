@@ -52,6 +52,35 @@ object GitHubUpdater {
                 releaseNotes = json.optString("body")
             )
         } catch (_: Exception) {
+            checkLatestViaWeb(currentVersion)
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun checkLatestViaWeb(currentVersion: String): AppUpdateInfo? {
+        val webUrl = "https://github.com/amirrezamortazavifard/VoxaLocal/releases/latest"
+        val conn = (URL(webUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            instanceFollowRedirects = true
+            connectTimeout = 12_000
+            readTimeout = 15_000
+            setRequestProperty("User-Agent", "Mozilla/5.0 (Android) VoxaLocal")
+        }
+        return try {
+            if (conn.responseCode !in 200..299) return null
+            val finalUrl = conn.url.toString()
+            val tagMatch = Regex("""/releases/tag/v?([0-9]+\.[0-9]+\.[0-9]+)""").find(finalUrl)
+            val tag = tagMatch?.groupValues?.getOrNull(1) ?: return null
+            if (!isNewerVersion(currentVersion, tag)) return null
+            val apkUrl = "https://github.com/amirrezamortazavifard/VoxaLocal/releases/download/v$tag/VoxaLocal_${tag}_android_arm64.apk"
+            AppUpdateInfo(
+                latestVersion = tag,
+                apkUrl = apkUrl,
+                htmlUrl = finalUrl,
+                releaseNotes = ""
+            )
+        } catch (_: Exception) {
             null
         } finally {
             conn.disconnect()
