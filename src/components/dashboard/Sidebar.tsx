@@ -122,7 +122,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
               <div className="truncate">
                 <h1 className="text-sm font-bold text-white tracking-wide truncate">VoxaLocal</h1>
                 <p className="text-[10px] text-slate-400 font-mono" dir="ltr">
-                  v1.0.6 Offline
+                  v2.0.0 Offline
                 </p>
               </div>
             </div>

@@ -771,7 +771,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun checkUpdates(silent: Boolean) {
-        val currentVer = packageManager.getPackageInfo(packageName, 0).versionName ?: "1.0.6"
+        val currentVer = packageManager.getPackageInfo(packageName, 0).versionName ?: "2.0.0"
         executor.execute {
             val info = GitHubUpdater.checkLatest(currentVer)
             runOnUiThread {

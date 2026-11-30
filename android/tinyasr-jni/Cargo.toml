@@ -2,7 +2,7 @@
 
 [package]
 name = "voxalocal_asr_jni"
-version = "1.0.6"
+version = "2.0.0"
 edition = "2021"
 
 [lib]
