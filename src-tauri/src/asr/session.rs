@@ -38,14 +38,25 @@ pub fn spawn_session_worker(
         .spawn(move || {
             log::info!("[ASR Worker {session_id}] Started recognition session with langs: {language_mode}, beam: {beam_width}");
 
-            let langs_vec: Vec<&str> = match language_mode.as_str() {
+            let available_langs = models.langs();
+            let requested: Vec<&str> = match language_mode.as_str() {
                 "fa" => vec!["fa"],
                 "en" => vec!["en"],
                 _ => vec!["fa", "en"],
             };
+            let matched: Vec<&str> = requested
+                .into_iter()
+                .filter(|lang| available_langs.contains(lang))
+                .collect();
+            let langs_vec: Vec<&str> = if matched.is_empty() {
+                available_langs
+            } else {
+                matched
+            };
+            let start_lang = langs_vec.first().copied().unwrap_or("fa").to_string();
 
             let options = tinyasr::Options {
-                start_lang: if language_mode == "en" { "en".to_string() } else { "fa".to_string() },
+                start_lang,
                 beam: beam_width.max(1),
                 ..Default::default()
             };
