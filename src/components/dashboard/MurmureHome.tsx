@@ -17,6 +17,7 @@ import {
   WifiOff,
   Globe,
   KeyRound,
+  Volume2,
 } from 'lucide-react';
 import {
   AudioLevelPayload,
@@ -59,6 +60,8 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
   const [execMode, setExecMode] = useState<ExecutionMode>('offline');
   const [hasGeminiKey, setHasGeminiKey] = useState<boolean>(false);
   const [modeError, setModeError] = useState<string | null>(null);
+  const [isModalActive, setIsModalActive] = useState<boolean>(false);
+  const [isSystemAudio, setIsSystemAudio] = useState<boolean>(false);
 
   // Fetch recent dictations from local SQLite
   const loadRecentHistory = async () => {
@@ -81,16 +84,46 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
       })
       .catch(console.error);
 
+    invoke<string>('get_quick_dictation_state')
+      .then((st) => {
+        setIsModalActive(st === 'starting' || st === 'recording' || st === 'finalizing' || st === 'result');
+      })
+      .catch(() => {});
+
+    invoke<string | null>('get_audio_device_config')
+      .then((dev) => {
+        setIsSystemAudio(dev === '__loopback_default__' || Boolean(dev && dev.startsWith('loopback::')));
+      })
+      .catch(() => {});
+
     const unlistenPromise = listen<ExecutionModePayload>('execution-mode://changed', (event) => {
       setExecMode(event.payload.mode);
       setHasGeminiKey(event.payload.hasApiKey);
       if (event.payload.hasApiKey) setModeError(null);
     });
+    const unlistenStarted = listen('quick-dictation://started', () => setIsModalActive(true));
+    const unlistenDismissed = listen('quick-dictation://dismissed', () => setIsModalActive(false));
+    const unlistenError = listen('quick-dictation://error', () => setIsModalActive(false));
 
     return () => {
       unlistenPromise.then((fn) => fn()).catch(() => {});
+      unlistenStarted.then((fn) => fn()).catch(() => {});
+      unlistenDismissed.then((fn) => fn()).catch(() => {});
+      unlistenError.then((fn) => fn()).catch(() => {});
     };
   }, []);
+
+  const handleToggleAudioSource = async () => {
+    const nextSystem = !isSystemAudio;
+    try {
+      await invoke('select_input_device', {
+        deviceName: nextSystem ? '__loopback_default__' : null,
+      });
+      setIsSystemAudio(nextSystem);
+    } catch (err) {
+      console.error('Failed to toggle audio source:', err);
+    }
+  };
 
   const handleSwitchMode = async (nextMode: ExecutionMode) => {
     setModeError(null);
@@ -136,6 +169,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
   };
 
   const handleTestModal = async () => {
+    if (isModalActive) return;
     if (isAndroid && onStartMobileDictation) {
       onStartMobileDictation();
       return;
@@ -284,18 +318,55 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
 
           {/* Action Buttons */}
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {!isAndroid && (
+              <button
+                onClick={handleToggleAudioSource}
+                disabled={isModalActive}
+                className={`flex items-center space-x-1.5 space-x-reverse px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                  isSystemAudio
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-sm shadow-emerald-500/15'
+                    : 'bg-white/[0.05] hover:bg-white/[0.09] border-white/10 text-slate-200'
+                }`}
+                title={
+                  language === 'fa'
+                    ? 'تغییر منبع صدا بین میکروفون و صدای سیستم (مرورگر / کلاس آنلاین / ویدیو)'
+                    : 'Switch audio source between Microphone and System Audio (Browser / Online Class / Media)'
+                }
+              >
+                {isSystemAudio ? (
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                ) : (
+                  <Mic className="w-3.5 h-3.5 text-cyan-400" />
+                )}
+                <span>
+                  {isSystemAudio
+                    ? language === 'fa'
+                      ? 'صدای سیستم (مرورگر/مدیا)'
+                      : 'System Audio'
+                    : language === 'fa'
+                      ? 'میکروفون'
+                      : 'Microphone'}
+                </span>
+              </button>
+            )}
+
             <button
               onClick={handleTestModal}
-              className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/25 transition-all cursor-pointer"
+              disabled={isModalActive}
+              className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               title="Start voice dictation"
             >
               <Radio className="w-3.5 h-3.5" />
               <span>
-                {isAndroid
+                {isModalActive
                   ? language === 'fa'
-                    ? 'شروع دیکته صوتی'
-                    : 'Start Voice Dictation'
-                  : t('testDictationModal')}
+                    ? 'مودال فعال است'
+                    : 'Modal Active'
+                  : isAndroid
+                    ? language === 'fa'
+                      ? 'شروع دیکته صوتی'
+                      : 'Start Voice Dictation'
+                    : t('testDictationModal')}
               </span>
             </button>
 

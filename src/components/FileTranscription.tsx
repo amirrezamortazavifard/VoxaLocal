@@ -122,7 +122,44 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
     try {
       const selected = await open({
         multiple: false,
-        filters: [{ name: 'Audio Files', extensions: ['wav', 'mp3', 'flac', 'm4a', 'ogg'] }],
+        filters: [
+          {
+            name: language === 'fa' ? 'فایل‌های صوتی و ویدیویی' : 'Audio & Video Files',
+            extensions: [
+              'wav',
+              'mp3',
+              'flac',
+              'm4a',
+              'ogg',
+              'aac',
+              'opus',
+              'wma',
+              'mp4',
+              'mkv',
+              'mov',
+              'avi',
+              'webm',
+              'wmv',
+              'flv',
+              'm4v',
+              '3gp',
+              'ts',
+              'mts',
+              'm2ts',
+              'mpg',
+              'mpeg',
+              'ogv',
+            ],
+          },
+          {
+            name: language === 'fa' ? 'فایل‌های ویدیویی' : 'Video Files',
+            extensions: ['mp4', 'mkv', 'mov', 'avi', 'webm', 'wmv', 'flv', 'm4v', '3gp', 'ts', 'mts', 'm2ts', 'mpg', 'mpeg', 'ogv'],
+          },
+          {
+            name: language === 'fa' ? 'فایل‌های صوتی' : 'Audio Files',
+            extensions: ['wav', 'mp3', 'flac', 'm4a', 'ogg', 'aac', 'opus', 'wma'],
+          },
+        ],
       });
 
       if (selected && typeof selected === 'string') {

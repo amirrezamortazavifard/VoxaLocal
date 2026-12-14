@@ -36,6 +36,13 @@ impl OverlayManager {
         Ok(())
     }
 
+    /// Returns true if the quick dictation overlay window is currently visible.
+    pub fn is_visible(app: &AppHandle) -> bool {
+        app.get_webview_window("quick-dictation")
+            .and_then(|w| w.is_visible().ok())
+            .unwrap_or(false)
+    }
+
     /// Centers the overlay horizontally at the bottom of the active desktop monitor.
     pub fn center_on_active_monitor(app: &AppHandle) {
         if let Some(window) = app.get_webview_window("quick-dictation") {

@@ -61,6 +61,110 @@ impl Default for FileTranscriptionManager {
 }
 
 pub fn decode_audio_file(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
+    let ext = file_path
+        .extension()
+        .and_then(|s| s.to_str())
+        .map(|s| s.to_lowercase())
+        .unwrap_or_default();
+
+    let prefer_ffmpeg = matches!(
+        ext.as_str(),
+        "avi" | "wmv" | "flv" | "3gp" | "ts" | "mts" | "m2ts" | "mpg" | "mpeg" | "vob" | "rm" | "rmvb" | "asf"
+    );
+
+    if prefer_ffmpeg {
+        if let Ok(res) = decode_with_ffmpeg(file_path) {
+            return Ok(res);
+        }
+        return decode_with_symphonia(file_path).map_err(|sym_err| {
+            format!(
+                "Could not decode '.{ext}' video/audio file ({sym_err}). Install FFmpeg (and ensure it is in PATH) for full support of '.{ext}'."
+            )
+        });
+    }
+
+    match decode_with_symphonia(file_path) {
+        Ok((samples, sr)) if !samples.is_empty() => Ok((samples, sr)),
+        Ok(_) => decode_with_ffmpeg(file_path)
+            .map_err(|e| format!("Decoded audio stream was empty and FFmpeg fallback failed: {e}")),
+        Err(sym_err) => {
+            log::info!("Symphonia could not decode {:?} ({sym_err}); trying FFmpeg fallback...", file_path);
+            decode_with_ffmpeg(file_path).map_err(|ff_err| {
+                format!("{sym_err} (FFmpeg fallback: {ff_err})")
+            })
+        }
+    }
+}
+
+fn resolve_ffmpeg_binary() -> String {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            let local = dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" });
+            if local.is_file() {
+                return local.to_string_lossy().to_string();
+            }
+        }
+    }
+    "ffmpeg".to_string()
+}
+
+fn decode_with_ffmpeg(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
+    let ffmpeg_bin = resolve_ffmpeg_binary();
+    let mut cmd = std::process::Command::new(&ffmpeg_bin);
+    cmd.args([
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+    ])
+    .arg(file_path)
+    .args([
+        "-vn",
+        "-acodec",
+        "pcm_f32le",
+        "-ar",
+        "16000",
+        "-ac",
+        "1",
+        "-f",
+        "f32le",
+        "pipe:1",
+    ]);
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+
+    let output = cmd
+        .output()
+        .map_err(|e| format!("FFmpeg not found or failed to launch: {e}"))?;
+
+    if !output.status.success() {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Err(format!("FFmpeg decode failed: {}", stderr.trim()));
+    }
+
+    if output.stdout.len() < 4 {
+        return Err("FFmpeg produced no audio samples (file may have no audio track).".to_string());
+    }
+
+    let mut samples = Vec::with_capacity(output.stdout.len() / 4);
+    for chunk in output.stdout.chunks_exact(4) {
+        samples.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]).clamp(-1.0, 1.0));
+    }
+
+    log::info!(
+        "Decoded {} samples at 16kHz from {:?} via FFmpeg",
+        samples.len(),
+        file_path
+    );
+    Ok((samples, 16000))
+}
+
+fn decode_with_symphonia(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
     let src = File::open(file_path)
         .map_err(|e| format!("Failed to open file at {:?}: {e}", file_path))?;
     let mss = MediaSourceStream::new(Box::new(src), Default::default());
@@ -75,14 +179,20 @@ pub fn decode_audio_file(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
 
     let probed = symphonia::default::get_probe()
         .format(&hint, mss, &fmt_opts, &meta_opts)
-        .map_err(|e| format!("Failed to probe audio format: {e}"))?;
+        .map_err(|e| format!("Failed to probe media format: {e}"))?;
 
     let mut format = probed.format;
 
     let track = format
         .tracks()
         .iter()
-        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL && t.codec_params.sample_rate.is_some())
+        .or_else(|| {
+            format
+                .tracks()
+                .iter()
+                .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        })
         .ok_or_else(|| "No supported audio track found in file".to_string())?;
 
     let track_id = track.id;

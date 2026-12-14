@@ -147,8 +147,8 @@ export const translations = {
     // File Transcription
     fileTransTitle: 'رونویسی فایل صوتی آفلاین (File Transcription)',
     fileTransSubtitle: 'تبدیل دقیق صوت ضبط‌شده به متن کامل با الگوریتم گذر کامل (Full-Context Pass) و تفکیک برچسب‌های زمانی',
-    dropzoneTitle: 'کلیک کنید تا فایل صوتی را انتخاب کنید',
-    dropzoneSubtitle: 'پشتیبانی از فرمت‌های WAV، MP3، FLAC، M4A، OGG',
+    dropzoneTitle: 'کلیک کنید تا فایل صوتی یا ویدیویی را انتخاب کنید',
+    dropzoneSubtitle: 'پشتیبانی از فرمت‌های صوتی (WAV, MP3, FLAC, M4A, OGG) و ویدیویی (MP4, MKV, MOV, AVI, WebM, WMV, FLV, TS و...)',
     changeFile: 'کلیک برای تغییر فایل',
     transcriptionLang: 'زبان رونویسی:',
     beamWidthLabel: 'عرض پرتو جستجو (Beam Width):',
@@ -429,8 +429,8 @@ export const translations = {
     // File Transcription
     fileTransTitle: 'Offline Audio File Transcription',
     fileTransSubtitle: 'Accurate speech-to-text with full-context decoding pass and word-level timestamps',
-    dropzoneTitle: 'Click to select an audio file',
-    dropzoneSubtitle: 'Supports WAV, MP3, FLAC, M4A, OGG',
+    dropzoneTitle: 'Click to select an audio or video file',
+    dropzoneSubtitle: 'Supports Audio (WAV, MP3, FLAC, M4A, OGG) & Video (MP4, MKV, MOV, AVI, WebM, WMV, FLV, TS, etc.)',
     changeFile: 'Click to change file',
     transcriptionLang: 'Recognition Language:',
     beamWidthLabel: 'Search Beam Width:',

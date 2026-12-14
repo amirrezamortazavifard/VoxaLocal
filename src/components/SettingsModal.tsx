@@ -372,9 +372,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               className="w-full bg-navy-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 shadow-inner"
             >
               <option value="__default__">{t('defaultMic')}</option>
+              <option value="__loopback_default__">
+                {language === 'fa'
+                  ? '🔊 صدای سیستم پیش‌فرض (مرورگر / کلاس آنلاین / ویدیو)'
+                  : '🔊 System Audio Loopback (Default Output — Browser / Media)'}
+              </option>
               {devices.map((d) => (
-                <option key={d.id} value={d.name}>
-                  {d.name} ({d.channels} ch, {d.defaultSampleRate}Hz)
+                <option key={d.id} value={d.id}>
+                  {d.kind === 'loopback'
+                    ? language === 'fa'
+                      ? `🔊 [صدای سیستم] ${d.name}`
+                      : `🔊 [System Audio] ${d.name}`
+                    : d.name}{' '}
+                  ({d.channels} ch, {d.defaultSampleRate}Hz)
                 </option>
               ))}
             </select>

@@ -68,10 +68,30 @@ impl ShortcutManager {
         let current_state = self.state_machine.read().state();
         if current_state == PttState::Recording || current_state == PttState::Finalizing {
             self.stop_quick_dictation(app);
-        } else {
-            self.state_machine.write().on_press();
-            self.start_quick_dictation(app, false);
+            return;
         }
+
+        let asr_engine = app.state::<Arc<AsrEngine>>();
+        if current_state == PttState::Result
+            || current_state == PttState::Starting
+            || OverlayManager::is_visible(app)
+            || asr_engine.is_recording()
+        {
+            log::warn!(
+                "Ignoring start request: a dictation modal or recording session is already active (state={:?}).",
+                current_state
+            );
+            if OverlayManager::is_visible(app) {
+                let app_ui = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let _ = OverlayManager::show(&app_ui, false);
+                });
+            }
+            return;
+        }
+
+        self.state_machine.write().on_press();
+        self.start_quick_dictation(app, false);
     }
 
     pub fn can_start_from_wake_word(ptt_state: PttState, asr_is_recording: bool) -> bool {
@@ -170,7 +190,25 @@ impl ShortcutManager {
                     // In Toggle workflow, pressing shortcut while recording stops session and reviews
                     self.stop_quick_dictation(app);
                 } else {
-                    // In any other state, pressing shortcut opens modal and begins listening
+                    let asr_engine = app.state::<Arc<AsrEngine>>();
+                    if current_state == PttState::Result
+                        || current_state == PttState::Starting
+                        || OverlayManager::is_visible(app)
+                        || asr_engine.is_recording()
+                    {
+                        log::warn!(
+                            "Ignoring global shortcut press: dictation modal or recording already active (state={:?}).",
+                            current_state
+                        );
+                        if OverlayManager::is_visible(app) {
+                            let app_ui = app.clone();
+                            let _ = app.run_on_main_thread(move || {
+                                let _ = OverlayManager::show(&app_ui, false);
+                            });
+                        }
+                        return;
+                    }
+                    // Only when idle/hidden, pressing shortcut opens modal and begins listening
                     self.state_machine.write().on_press();
                     self.start_quick_dictation(app, false);
                 }

@@ -188,9 +188,19 @@ export const SystemView: React.FC<SystemViewProps> = ({
           <option value="__default__" className="bg-[#18191d] text-white">
             {language === 'fa' ? 'میکروفون پیش‌فرض سیستم (Default)' : 'System Default Microphone'}
           </option>
+          <option value="__loopback_default__" className="bg-[#18191d] text-cyan-300">
+            {language === 'fa'
+              ? '🔊 صدای سیستم پیش‌فرض (مرورگر / کلاس آنلاین / ویدیو)'
+              : '🔊 System Audio Loopback (Default Output — Browser / Media)'}
+          </option>
           {devices.map((d) => (
-            <option key={d.id} value={d.name} className="bg-[#18191d] text-white">
-              {d.name} {d.isDefault ? `(${language === 'fa' ? 'پیش‌فرض' : 'Default'})` : ''}
+            <option key={d.id} value={d.id} className="bg-[#18191d] text-white">
+              {d.kind === 'loopback'
+                ? language === 'fa'
+                  ? `🔊 [صدای سیستم] ${d.name}`
+                  : `🔊 [System Audio] ${d.name}`
+                : d.name}{' '}
+              {d.isDefault ? `(${language === 'fa' ? 'پیش‌فرض' : 'Default'})` : ''}
             </option>
           ))}
         </select>

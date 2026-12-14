@@ -144,6 +144,7 @@ export type PttState =
 export interface AudioDeviceInfo {
   id: string;
   name: string;
+  kind?: 'input' | 'loopback';
   isDefault: boolean;
   channels: number;
   defaultSampleRate: number;

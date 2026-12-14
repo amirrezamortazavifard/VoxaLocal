@@ -26,7 +26,8 @@ pub fn select_input_device(
 ) -> Result<(), String> {
     audio_capture.set_selected_device(device_name.clone());
     let busy = is_voice_activation_paused_for_recording(&asr_engine, &shortcut_mgr);
-    wake_word.reconfigure_device(device_name, busy);
+    let wake_device = device_name.filter(|n| n != "__loopback_default__" && !n.starts_with("loopback::"));
+    wake_word.reconfigure_device(wake_device, busy);
     Ok(())
 }
 
