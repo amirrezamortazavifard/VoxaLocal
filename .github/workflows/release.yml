@@ -102,6 +102,14 @@ jobs:
             
             Welcome to **VoxaLocal**, the 100% offline Persian and English Speech Recognition Studio!
             
+            ### ✨ What's New in ${{ github.ref_name }}
+            - **پشتیبانی از فرمت‌های ویدیویی (Video Format Support)**: استخراج صدا و رونویسی مستقیم فایل‌های ویدیویی (`MP4`, `MKV`, `MOV`, `AVI`, `WebM`, `WMV`, `FLV`, `TS`) در کنار فرمت‌های صوتی.
+            - **شناسایی صدای سیستمی و دیکته کردن آن (System Audio Loopback Dictation)**: پشتیبانی از ضبط و دیکته کردن صدای خروجی سیستم (Loopback) علاوه بر میکروفون.
+            - **رفع باگ مولتی مودال / چندمدلی (Multi-Model Fixes)**: حفظ نام اصلی فایل هنگام واردسازی دستی، نوشتن اتمیک مدل‌ها بدون خراب شدن مدل‌های دیگر، جلوگیری از تغییر مدل هنگام ضبط فعال، و هم‌زیستی هم‌زمان مدل‌ها.
+            - **مدل Shenava Rizeh v1.6 و کاتالوگ ۳۹ مدل TinyASR**: میزبانی `shenava-rizeh-v1.6.tzf` و ۳۰+ مدل چندزبانه/تک‌زبانه جدید در پوشه `models/` مخزن با تشخیص خودکار زبان مدل در موتور بومی TinyASR.
+            - **به‌روزرسانی Google Gemini API (سری ۳)**: مهاجرت مدل پیش‌فرض به `gemini-3.8-flash` و مدل پیشرفته به `gemini-3.1-pro-preview` در دسکتاپ و اندروید، حفظ خودکار کلید API هنگام مهاجرت، تنظیمات بهینه `thinkingConfig` و تشخیص دقیق خطاهای HTTP.
+            - **بهبودهای گسترده UI/UX و تم روشن**: اصلاح فاصله آیکون‌ها در حالت انگلیسی و فارسی، بازطراحی کامل کنتراست تم روشن (ورودی‌ها، دراپ‌داون‌ها و مودال دیکته سریع `QuickDictationOverlay`)، رفع بریدگی متن‌ها و بومی‌سازی آمار تاریخچه.
+
             ### 🧠 Zero-Setup Bundled AI Models
             All installer packages come with pre-packaged Persian-English Zipformer2 & Silero VAD AI models.
             **No manual downloads or configuration required** — simply install and start dictating right away!
