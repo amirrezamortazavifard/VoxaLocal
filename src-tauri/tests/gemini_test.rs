@@ -1,8 +1,9 @@
 use serde_json::json;
 use voxlocal_lib::system::gemini::{
-    extract_gemini_text, mask_api_key, pcm_f32_to_wav, sanitize_model_id,
-    transcribe_audio_file_with_gemini, validate_api_key, ExecutionMode, GeminiPromptPreset,
-    GeminiSettings, GeminiSettingsUpdate, GeminiState, DEFAULT_GEMINI_MODEL,
+    build_generation_config, extract_gemini_text, format_gemini_http_error, mask_api_key,
+    migrate_legacy_model_id, pcm_f32_to_wav, sanitize_model_id, transcribe_audio_file_with_gemini,
+    validate_api_key, ExecutionMode, GeminiPromptPreset, GeminiSettings, GeminiSettingsUpdate,
+    GeminiState, ADVANCED_GEMINI_MODEL, DEFAULT_GEMINI_MODEL,
 };
 
 #[test]
@@ -35,7 +36,7 @@ fn switching_to_online_requires_api_key_and_reverts_when_deleted() {
     state
         .apply_update(GeminiSettingsUpdate {
             api_key: Some("AIzaSyTestKeyExample1234567890".to_string()),
-            model: "gemini-2.5-flash".to_string(),
+            model: DEFAULT_GEMINI_MODEL.to_string(),
             preset: GeminiPromptPreset::Formal,
             custom_prompt: String::new(),
             auto_refine_dictation: true,
@@ -63,7 +64,7 @@ fn apply_update_preserves_existing_key_when_omitted_and_masks_public_output() {
     state
         .apply_update(GeminiSettingsUpdate {
             api_key: Some(sample_key.to_string()),
-            model: "gemini-2.5-pro".to_string(),
+            model: ADVANCED_GEMINI_MODEL.to_string(),
             preset: GeminiPromptPreset::Grammar,
             custom_prompt: "  custom instructions  ".to_string(),
             auto_refine_dictation: false,
@@ -74,7 +75,7 @@ fn apply_update_preserves_existing_key_when_omitted_and_masks_public_output() {
     let updated = state
         .apply_update(GeminiSettingsUpdate {
             api_key: None,
-            model: "gemini-2.5-flash-lite".to_string(),
+            model: DEFAULT_GEMINI_MODEL.to_string(),
             preset: GeminiPromptPreset::Custom,
             custom_prompt: "Fix only punctuation".to_string(),
             auto_refine_dictation: true,
@@ -82,7 +83,7 @@ fn apply_update_preserves_existing_key_when_omitted_and_masks_public_output() {
         .expect("Update without api_key should preserve existing key");
 
     assert_eq!(updated.api_key, sample_key);
-    assert_eq!(updated.model, "gemini-2.5-flash-lite");
+    assert_eq!(updated.model, DEFAULT_GEMINI_MODEL);
     assert_eq!(updated.preset, GeminiPromptPreset::Custom);
     assert!(updated.auto_refine_dictation);
 
@@ -105,8 +106,12 @@ fn key_masking_and_validation_rejects_invalid_inputs() {
 
     assert_eq!(sanitize_model_id("").unwrap(), DEFAULT_GEMINI_MODEL);
     assert_eq!(
-        sanitize_model_id("  gemini-2.5-flash  ").unwrap(),
-        "gemini-2.5-flash"
+        sanitize_model_id("  gemini-3.8-flash  ").unwrap(),
+        "gemini-3.8-flash"
+    );
+    assert_eq!(
+        sanitize_model_id("gemini-3.1-pro-preview").unwrap(),
+        "gemini-3.1-pro-preview"
     );
     assert!(sanitize_model_id("gemini/bad?model").is_err());
 }
@@ -185,11 +190,78 @@ fn online_file_transcription_rejects_oversized_files_before_network() {
     let oversized = vec![0_u8; 20 * 1024 * 1024 + 1];
     let err = transcribe_audio_file_with_gemini(
         "AIzaSyTestKeyExample1234567890",
-        "gemini-2.5-flash",
+        DEFAULT_GEMINI_MODEL,
         &oversized,
         "audio/wav",
         "fa",
     )
     .expect_err("Files > 20MB should be rejected locally");
     assert!(err.contains("20 MB"));
+}
+
+#[test]
+fn legacy_gemini_models_migrate_without_losing_api_key_or_preferences() {
+    assert_eq!(DEFAULT_GEMINI_MODEL, "gemini-3.8-flash");
+    assert_eq!(ADVANCED_GEMINI_MODEL, "gemini-3.1-pro-preview");
+
+    for retired in [
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro",
+        "gemini-2.0-flash",
+    ] {
+        let raw = json!({
+            "apiKey": "AIzaSyPersistedSecretKey99999999",
+            "model": retired,
+            "preset": "translate_fa_en",
+            "customPrompt": "Keep technical terms intact",
+            "autoRefineDictation": false
+        })
+        .to_string();
+
+        let (migrated, changed) = GeminiSettings::from_persisted_json_with_migration(&raw);
+        assert!(changed, "Expected {retired} to be marked as migrated");
+        assert_eq!(migrated.model, "gemini-3.8-flash");
+        assert_eq!(migrated.api_key, "AIzaSyPersistedSecretKey99999999");
+        assert_eq!(migrated.preset, GeminiPromptPreset::TranslateFaEn);
+        assert_eq!(migrated.custom_prompt, "Keep technical terms intact");
+        assert!(!migrated.auto_refine_dictation);
+    }
+
+    // Advanced preview model and unknown custom models must NOT be overwritten.
+    assert_eq!(
+        migrate_legacy_model_id("gemini-3.1-pro-preview"),
+        ("gemini-3.1-pro-preview".to_string(), false)
+    );
+    assert_eq!(
+        migrate_legacy_model_id("my-custom-gemini-endpoint"),
+        ("my-custom-gemini-endpoint".to_string(), false)
+    );
+}
+
+#[test]
+fn gemini_3_generation_config_and_http_error_diagnostics() {
+    let cfg_flash = build_generation_config("gemini-3.8-flash", 2048);
+    assert!(cfg_flash.get("temperature").is_none());
+    assert_eq!(cfg_flash["maxOutputTokens"], 2048);
+    assert_eq!(cfg_flash["thinkingConfig"]["thinkingLevel"], "low");
+
+    let cfg_pro = build_generation_config("gemini-3.1-pro-preview", 8192);
+    assert!(cfg_pro.get("temperature").is_none());
+    assert_eq!(cfg_pro["thinkingConfig"]["thinkingLevel"], "low");
+
+    let err_404 = format_gemini_http_error(
+        404,
+        "gemini-3.1-pro-preview",
+        r#"{"error":{"message":"models/gemini-3.1-pro-preview is not found"}}"#,
+    );
+    assert!(err_404.contains("gemini-3.1-pro-preview"));
+    assert!(err_404.contains("404"));
+    assert!(!err_404.to_lowercase().contains("invalid api key"));
+
+    let err_401 = format_gemini_http_error(401, "gemini-3.8-flash", "{}");
+    assert!(err_401.contains("401"));
+
+    let err_429 = format_gemini_http_error(429, "gemini-3.8-flash", "{}");
+    assert!(err_429.contains("429"));
 }

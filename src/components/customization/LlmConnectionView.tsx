@@ -24,10 +24,8 @@ import {
 import { useLanguage } from '../../i18n/LanguageContext';
 
 const GEMINI_MODELS = [
-  { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash (Recommended)' },
-  { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite (Fastest)' },
-  { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro (Highest Reasoning)' },
-  { id: 'gemini-2.0-flash', label: 'Gemini 2.0 Flash' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash — Recommended / Stable' },
+  { id: 'gemini-3.1-pro-preview', label: 'Gemini 3.1 Pro Preview — Advanced / Preview' },
 ];
 
 export const LlmConnectionView: React.FC = () => {
@@ -37,7 +35,7 @@ export const LlmConnectionView: React.FC = () => {
   const [geminiPublic, setGeminiPublic] = useState<GeminiSettingsPublic>({
     hasApiKey: false,
     maskedApiKey: '',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-3.8-flash',
     preset: 'grammar',
     customPrompt: '',
     autoRefineDictation: true,
@@ -300,6 +298,11 @@ export const LlmConnectionView: React.FC = () => {
                   {m.label}
                 </option>
               ))}
+              {!GEMINI_MODELS.some((m) => m.id === geminiPublic.model) && (
+                <option value={geminiPublic.model} className="bg-[#121316] text-white">
+                  {geminiPublic.model} (Custom)
+                </option>
+              )}
             </select>
           </div>
 

@@ -8,11 +8,9 @@ This guide explains how model assets are imported, validated, and managed within
 
 VoxLocal requires two model files to operate:
 
-1. **ASR Recognizer Model**:
-   - Official file: `en-fa.tzf.gz` or `en-fa.tzf`
-   - Description: Multilingual Persian-English Zipformer2 model (~60M parameters, int4 weights).
-   - Size: ~28.7 MiB (compressed `.gz`), ~34.6 MiB (uncompressed `.tzf`).
-   - Magic Header: `TZF3` or `TZF4`.
+1. **ASR Recognizer Models**:
+   - **Default (`en-fa.tzf` / `en-fa.tzf.gz`)**: Multilingual Persian-English Zipformer2 model (~60M parameters, int4 weights, ~28.7 MiB compressed / ~34.6 MiB uncompressed, `TZF3`/`TZF4`).
+   - **Shenava Rizeh v1.6 (`shenava-rizeh-v1.6.tzf`)**: Native TinyASR `TZF3` Zipformer2 RNN-T Persian-English model from [Reza2kn/Shenava-Rizeh-v1.6](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6) on Hugging Face. Installed independently alongside `en-fa.tzf` and shares the existing `silero_vad.onnx`.
 
 2. **Silero VAD Model**:
    - Official file: `silero_vad.onnx.gz` or `silero_vad.onnx`
@@ -30,10 +28,16 @@ In the VoxLocal UI, go to **مدیریت مدل‌ها (Model Manager)** and cli
 
 The application will read the bundled models from `vendor/tinyasr/models/`, decompress them if gzipped, validate their internal headers, and copy them to the local application data directory.
 
-### Option B: Manual Import
-1. In the **مدیریت مدل‌ها** tab, click **انتخاب فایل...** next to the ASR model field and select `en-fa.tzf` or `en-fa.tzf.gz`.
+### Option B: Remote Model Hub (GitHub & Hugging Face)
+1. Open the **Model Manager (مدیریت مدل‌ها)** tab.
+2. Refresh the **Language Model Hub** to discover both GitHub models and **Shenava Rizeh v1.6** (`shenava-rizeh-v1.6.tzf`) from Hugging Face.
+3. Click **Download** to stream, verify (`TZF1`-`TZF5` + `tinyasr::Models::load`), and install the model under its own filename without overwriting `en-fa.tzf`.
+4. Click **Activate** (when no recognition session is running) to switch models; your active choice persists across restarts.
+
+### Option C: Manual Import
+1. In the **مدیریت مدل‌ها** tab, click **انتخاب فایل...** next to the ASR model field and select a `.tzf` or `.tzf.gz` file (such as `shenava-rizeh-v1.6.tzf` or `en-fa.tzf.gz`).
 2. Click **انتخاب فایل...** next to the VAD model field and select `silero_vad.onnx` or `silero_vad.onnx.gz`.
-3. Click **«بررسی و نصب مدل‌های انتخابی»**.
+3. Click **«بررسی و نصب مدل‌های انتخابی»**. Manual import preserves the original ASR filename (stripping only a trailing `.gz` suffix) and never overwrites unrelated installed models.
 
 ---
 
@@ -52,5 +56,5 @@ The backend validation performs the following checks before accepting model file
 ## 4. Model Replacement & Removal
 
 - **Unload**: Click **«تخلیه مدل از RAM»** to free memory without deleting files from disk.
-- **Replace**: Importing new files replaces existing assets in the application directory.
-- **Persistence**: Installed models are stored in user application data and persist across application restarts and updates.
+- **Switch & Coexist**: Multiple `.tzf` models (e.g., `en-fa.tzf` and `shenava-rizeh-v1.6.tzf`) can remain installed simultaneously. Inactive models can be deleted individually.
+- **Persistence**: Installed models and the active model selection (`active_asr_model`) persist across application restarts and updates.

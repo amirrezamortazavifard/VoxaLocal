@@ -598,8 +598,8 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
             <Globe className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>
               {language === 'fa'
-                ? 'دانلود مدل زبان‌های دیگر (از مخزن گیت‌هاب)'
-                : 'Language Model Hub (GitHub Models)'}
+                ? 'مرکز مدل‌های گفتار (GitHub و Hugging Face)'
+                : 'Language Model Hub (GitHub & Hugging Face)'}
             </span>
           </div>
           <button
@@ -675,7 +675,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
                     <div className="flex items-center gap-1.5 text-[10px] font-mono text-slate-400" dir="ltr">
                       <span>{rm.targetFilename}</span>
                       <span>•</span>
-                      <span>{sizeMb} MB</span>
+                      <span>{sizeMb === '0.0' ? (language === 'fa' ? 'حجم نامشخص' : 'Size auto') : `${sizeMb} MB`}</span>
                     </div>
                   </div>
 
@@ -729,7 +729,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
                   type="text"
                   readOnly
                   value={asrPath}
-                  placeholder="en-fa.tzf / .tzf.gz"
+                  placeholder="shenava-rizeh-v1.6.tzf / en-fa.tzf / .tzf.gz"
                   className="flex-1 bg-navy-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-300 font-mono min-w-0"
                   dir="ltr"
                 />

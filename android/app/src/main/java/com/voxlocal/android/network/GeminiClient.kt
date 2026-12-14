@@ -28,7 +28,7 @@ enum class GeminiPreset(val id: String) {
     CUSTOM("custom");
 
     fun instruction(customPrompt: String): String = when (this) {
-        GRAMMAR -> "Correct punctuation, half-spaces (ZWNJ in Persian), spelling, and minor ASR recognition errors in the following transcript. Preserve the original language, meaning, and tone. Return ONLY the corrected text without commentary."
+        GRAMMAR -> "Correct punctuation, half-spaces (ZWNJ in Persian), spelling, and obvious ASR recognition errors in the following Persian/English transcript without inventing words or facts. Preserve the original meaning, the speaker's language (including mixed Persian and English in the same sentence), medical/scientific/technical terms, names, numbers, identifiers, and English abbreviations. Return ONLY the corrected transcript without commentary."
         FORMAL -> "Rewrite the following dictated transcript into clear, polite, formal business prose in the same language. Fix grammar and punctuation without inventing facts. Return ONLY the rewritten text."
         SUMMARIZE -> "Summarize the key points of the following transcript concisely as clean bullet points in the original language. Return ONLY the summary."
         TRANSLATE_FA_EN -> "If the transcript is mainly Persian, translate it into natural fluent English. If it is mainly English, translate it into natural fluent Persian with proper half-spaces (ZWNJ). Return ONLY the translation."
@@ -54,7 +54,17 @@ object GeminiClient {
     private const val KEY_PRESET = "preset"
     private const val KEY_CUSTOM = "custom_prompt"
     private const val KEY_MODE = "exec_mode"
-    const val DEFAULT_MODEL = "gemini-2.5-flash"
+    const val DEFAULT_MODEL = "gemini-3.8-flash"
+    const val ADVANCED_MODEL = "gemini-3.1-pro-preview"
+    private val RETIRED_MODELS = setOf(
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-pro",
+        "gemini-2.0-flash",
+        "gemini-2.0-flash-lite",
+        "gemini-1.5-flash",
+        "gemini-1.5-pro"
+    )
 
     private fun prefs(context: Context) =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -71,8 +81,15 @@ object GeminiClient {
         return "${k.take(4)}••••${k.takeLast(4)}"
     }
 
-    fun getModel(context: Context): String =
-        prefs(context).getString(KEY_MODEL, DEFAULT_MODEL)?.trim().orEmpty().ifEmpty { DEFAULT_MODEL }
+    fun getModel(context: Context): String {
+        val raw = prefs(context).getString(KEY_MODEL, DEFAULT_MODEL)?.trim().orEmpty()
+        if (raw.isEmpty()) return DEFAULT_MODEL
+        if (raw in RETIRED_MODELS) {
+            prefs(context).edit().putString(KEY_MODEL, DEFAULT_MODEL).apply()
+            return DEFAULT_MODEL
+        }
+        return raw
+    }
 
     fun getPreset(context: Context): GeminiPreset =
         GeminiPreset.fromId(prefs(context).getString(KEY_PRESET, GeminiPreset.GRAMMAR.id))
@@ -138,10 +155,7 @@ object GeminiClient {
                 put("role", "user")
                 put("parts", JSONArray().put(JSONObject().put("text", "ping")))
             }))
-            put("generationConfig", JSONObject().apply {
-                put("temperature", 0.0)
-                put("maxOutputTokens", 512)
-            })
+            put("generationConfig", buildGenerationConfig(effectiveModel, 512))
         }
 
         return try {
@@ -169,10 +183,7 @@ object GeminiClient {
                 put("role", "user")
                 put("parts", JSONArray().put(JSONObject().put("text", text)))
             }))
-            put("generationConfig", JSONObject().apply {
-                put("temperature", 0.2)
-                put("maxOutputTokens", 4096)
-            })
+            put("generationConfig", buildGenerationConfig(model, 4096))
         }
 
         return postGenerate(key, model, payload, readTimeoutMs = 30_000)
@@ -226,10 +237,7 @@ object GeminiClient {
                     }))
                 })
             }))
-            put("generationConfig", JSONObject().apply {
-                put("temperature", 0.0)
-                put("maxOutputTokens", 8192)
-            })
+            put("generationConfig", buildGenerationConfig(model, 8192))
         }
         return postGenerate(apiKey, model, payload, readTimeoutMs = 60_000)
     }
@@ -263,6 +271,17 @@ object GeminiClient {
         return out.toByteArray()
     }
 
+    private fun buildGenerationConfig(model: String, maxOutputTokens: Int): JSONObject {
+        return JSONObject().apply {
+            put("maxOutputTokens", maxOutputTokens)
+            if (model.startsWith("gemini-3")) {
+                put("thinkingConfig", JSONObject().apply {
+                    put("thinkingLevel", "low")
+                })
+            }
+        }
+    }
+
     private fun postGenerate(
         apiKey: String,
         model: String,
@@ -287,7 +306,16 @@ object GeminiClient {
                 val detail = runCatching {
                     JSONObject(bodyStr).optJSONObject("error")?.optString("message").orEmpty()
                 }.getOrDefault("")
-                throw IllegalStateException(if (detail.isNotEmpty()) "HTTP $code: $detail" else "HTTP $code")
+                val msg = when (code) {
+                    400 -> "Invalid Gemini request or unsupported parameter (400)"
+                    401 -> "Invalid Gemini API key or authentication failed (401)"
+                    403 -> "Gemini API access denied (403)"
+                    404 -> "Gemini model '$model' not found or unavailable (404)"
+                    429 -> "Gemini API quota or rate limit exceeded (429)"
+                    500, 502, 503, 504 -> "Temporary Gemini provider failure ($code)"
+                    else -> "HTTP $code"
+                }
+                throw IllegalStateException(if (detail.isNotEmpty()) "$msg: $detail" else msg)
             }
             val json = JSONObject(bodyStr)
             val cand = json.optJSONArray("candidates")?.optJSONObject(0)

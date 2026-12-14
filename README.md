@@ -104,6 +104,20 @@ flowchart TD
 
 ---
 
+## 🧠 Speech Models & Optional Google Gemini AI
+
+### Multi-Model Native TinyASR Support
+- **Default (`en-fa.tzf`)**: Bundled Persian & English Zipformer2 model.
+- **Shenava Rizeh v1.6 (`shenava-rizeh-v1.6.tzf`)**: Downloadable directly from [Hugging Face (`Reza2kn/Shenava-Rizeh-v1.6`)](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6) via the **Model Manager** hub. Coexists with `en-fa.tzf`, shares `silero_vad.onnx`, and runs 100% offline through the native Rust TinyASR engine.
+
+### Optional Online Mode (Google Gemini API)
+VoxaLocal is **offline-first**: in **Offline** mode, zero network calls are made and no API key is required. When you explicitly provide a Google AI Studio API key (`x-goog-api-key`) and switch to **Online** mode, VoxaLocal supports:
+- **Default**: `gemini-3.8-flash` (Gemini 3.8 Flash — Recommended / Stable)
+- **Advanced**: `gemini-3.1-pro-preview` (Gemini 3.1 Pro Preview — Advanced Reasoning)
+- Used optionally for mixed Persian-English transcript refinement (`Grammar`, `Formal`, `Summarize`, `Translate`, `Custom`) and online audio transcription via Google's `v1beta` `generateContent` endpoint with Gemini 3.x `thinkingConfig` (`thinkingLevel: "low"`). Legacy `gemini-2.x` settings are automatically migrated to `gemini-3.8-flash` while preserving your API key and preferences.
+
+---
+
 ## 🛠️ Building from Source
 
 ### Prerequisites

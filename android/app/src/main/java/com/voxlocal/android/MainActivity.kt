@@ -174,7 +174,7 @@ class MainActivity : AppCompatActivity() {
             this, android.R.layout.simple_spinner_dropdown_item, dictateLangs
         )
 
-        val models = arrayOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.5-flash-lite")
+        val models = arrayOf(GeminiClient.DEFAULT_MODEL, GeminiClient.ADVANCED_MODEL)
         binding.spinnerGeminiModel.adapter = ArrayAdapter(
             this, android.R.layout.simple_spinner_dropdown_item, models
         )

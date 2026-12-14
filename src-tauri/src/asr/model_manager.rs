@@ -118,6 +118,68 @@ fn decompress_if_gzipped(bytes: &[u8]) -> Result<Vec<u8>, String> {
     }
 }
 
+/// Validates a model filename (stripping only a single trailing `.gz` suffix if present)
+/// and rejects any path traversal, directory separators, or non-`.tzf` filenames.
+pub fn validate_safe_model_filename(raw_name: &str) -> Result<String, String> {
+    let trimmed = raw_name.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.contains('/')
+        || trimmed.contains('\\')
+        || trimmed.contains(':')
+        || trimmed.contains('\0')
+        || trimmed.contains("..")
+    {
+        return Err(format!("Unsafe or invalid model filename: '{raw_name}'"));
+    }
+
+    let clean = trimmed.strip_suffix(".gz").unwrap_or(trimmed);
+    if clean.is_empty() || !clean.to_ascii_lowercase().ends_with(".tzf") {
+        return Err(format!(
+            "Invalid ASR model filename '{raw_name}': expected a .tzf or .tzf.gz file."
+        ));
+    }
+
+    Ok(clean.to_string())
+}
+
+fn sanitize_asr_filename_from_path(path: &Path) -> Result<String, String> {
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or_else(|| format!("Invalid ASR model path: {:?}", path))?;
+    validate_safe_model_filename(file_name)
+}
+
+fn atomic_write_file(dest: &Path, bytes: &[u8]) -> Result<(), String> {
+    let file_name = dest.file_name().and_then(|n| n.to_str()).unwrap_or("model");
+    let tmp_path = dest.with_file_name(format!(".{file_name}.tmp"));
+    let write_res = (|| -> Result<(), String> {
+        let mut f = File::create(&tmp_path)
+            .map_err(|e| format!("Failed to create temporary file {:?}: {e}", tmp_path))?;
+        f.write_all(bytes)
+            .map_err(|e| format!("Failed to write temporary file {:?}: {e}", tmp_path))?;
+        f.sync_all()
+            .map_err(|e| format!("Failed to flush temporary file {:?}: {e}", tmp_path))?;
+        Ok(())
+    })();
+
+    if let Err(err) = write_res {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(err);
+    }
+
+    if let Err(err) = fs::rename(&tmp_path, dest) {
+        let _ = fs::remove_file(&tmp_path);
+        return Err(format!(
+            "Failed to finalize model file at {:?}: {err}",
+            dest
+        ));
+    }
+    Ok(())
+}
+
 impl ModelManager {
     pub fn new(app_local_data_dir: &Path) -> Self {
         let models_dir = app_local_data_dir.join("models");
@@ -267,10 +329,27 @@ impl ModelManager {
     }
 
     pub fn set_active_filename(&self, filename: &str) {
-        if self.models_dir.join(filename).exists() {
-            *self.active_asr_filename.write() = filename.to_string();
-            self.refresh_status();
+        if let Ok(clean) = validate_safe_model_filename(filename) {
+            if self.models_dir.join(&clean).exists() {
+                *self.active_asr_filename.write() = clean;
+                self.info.write().metadata = None;
+                self.refresh_status();
+            }
         }
+    }
+
+    pub fn has_vad_model(&self) -> bool {
+        self.models_dir.join("silero_vad.onnx").exists()
+    }
+
+    pub fn install_vad_model_bytes(&self, raw_or_gz_bytes: &[u8]) -> Result<(), String> {
+        let decompressed = decompress_if_gzipped(raw_or_gz_bytes)?;
+        tinyasr::Vad::from_onnx(&decompressed)
+            .map_err(|e| format!("Silero VAD ONNX validation failed: {e}"))?;
+        let dest_vad = self.models_dir.join("silero_vad.onnx");
+        atomic_write_file(&dest_vad, &decompressed)?;
+        self.refresh_status();
+        Ok(())
     }
 
     pub fn refresh_status(&self) {
@@ -326,6 +405,8 @@ impl ModelManager {
             vad_source
         );
 
+        let target_asr_filename = sanitize_asr_filename_from_path(asr_source)?;
+
         let asr_bytes = fs::read(asr_source)
             .map_err(|e| format!("Failed to read ASR model file at {:?}: {e}", asr_source))?;
         let vad_bytes = fs::read(vad_source)
@@ -339,9 +420,9 @@ impl ModelManager {
             return Err("ASR model file is too short to be valid".to_string());
         }
         let magic = &asr_decompressed[0..4];
-        if magic != b"TZF1" && magic != b"TZF2" && magic != b"TZF3" && magic != b"TZF4" {
+        if !matches!(magic, b"TZF1" | b"TZF2" | b"TZF3" | b"TZF4" | b"TZF5") {
             return Err(format!(
-                "Invalid ASR model file header: expected TZF1-TZF4, found {:?}",
+                "Invalid ASR model file header: expected TZF1-TZF5, found {:?}",
                 String::from_utf8_lossy(magic)
             ));
         }
@@ -362,44 +443,55 @@ impl ModelManager {
             .into_iter()
             .map(|s| s.to_string())
             .collect();
+        if langs.is_empty() {
+            return Err("ASR model contains no supported languages.".to_string());
+        }
 
-        // Write uncompressed verified models to local application directory
-        let dest_asr = self.models_dir.join("en-fa.tzf");
+        let meta_dto = tinyasr::inspect_tzf_metadata(&asr_decompressed)
+            .ok()
+            .map(ModelMetadataDto::from);
+
+        // Atomically write uncompressed verified models to local application directory
+        // preserving the original ASR filename (with only `.gz` stripped if applicable).
+        let dest_asr = self.models_dir.join(&target_asr_filename);
         let dest_vad = self.models_dir.join("silero_vad.onnx");
 
-        let mut f_asr = File::create(&dest_asr).map_err(|e| {
-            format!(
-                "Failed to create destination ASR file at {:?}: {e}",
-                dest_asr
-            )
-        })?;
-        f_asr
-            .write_all(&asr_decompressed)
-            .map_err(|e| format!("Failed to write ASR model: {e}"))?;
+        atomic_write_file(&dest_asr, &asr_decompressed)?;
+        atomic_write_file(&dest_vad, &vad_decompressed)?;
 
-        let mut f_vad = File::create(&dest_vad).map_err(|e| {
-            format!(
-                "Failed to create destination VAD file at {:?}: {e}",
-                dest_vad
-            )
-        })?;
-        f_vad
-            .write_all(&vad_decompressed)
-            .map_err(|e| format!("Failed to write VAD model: {e}"))?;
+        // If no active model existed yet, or we just updated the active model, make it active.
+        let current_active = self.active_asr_filename.read().clone();
+        let active_exists = self.models_dir.join(&current_active).exists();
+        if !active_exists || current_active == target_asr_filename {
+            *self.active_asr_filename.write() = target_asr_filename.clone();
+            let is_loaded = self.loaded_models.read().is_some();
+            let mut info = self.info.write();
+            info.is_installed = true;
+            info.is_loaded = is_loaded;
+            info.asr_filename = Some(target_asr_filename.clone());
+            info.vad_filename = Some("silero_vad.onnx".to_string());
+            info.asr_size_bytes = asr_decompressed.len() as u64;
+            info.vad_size_bytes = vad_decompressed.len() as u64;
+            info.languages = langs;
+            info.version = tinyasr::version();
+            if let Some(ref m) = meta_dto {
+                info.parameter_count_millions =
+                    (m.total_parameters as f32 / 1_000_000.0 * 10.0).round() / 10.0;
+            }
+            info.metadata = meta_dto;
+            info.status = if is_loaded {
+                "loaded".to_string()
+            } else {
+                "ready".to_string()
+            };
+            info.error_message = None;
+        }
 
-        let mut info = self.info.write();
-        info.is_installed = true;
-        info.asr_filename = Some("en-fa.tzf".to_string());
-        info.vad_filename = Some("silero_vad.onnx".to_string());
-        info.asr_size_bytes = asr_decompressed.len() as u64;
-        info.vad_size_bytes = vad_decompressed.len() as u64;
-        info.languages = langs;
-        info.version = tinyasr::version();
-        info.status = "ready".to_string();
-        info.error_message = None;
-
-        log::info!("Model files successfully imported and validated.");
-        Ok(info.clone())
+        log::info!(
+            "Model file '{}' and VAD successfully imported and validated.",
+            target_asr_filename
+        );
+        Ok(self.get_info())
     }
 
     pub fn load_models(&self, threads: usize) -> Result<(), String> {
@@ -461,12 +553,22 @@ impl ModelManager {
     }
 
     pub fn set_active_model(&self, filename: &str, threads: usize) -> Result<ModelInfo, String> {
-        let target_path = self.models_dir.join(filename);
+        let clean_name = validate_safe_model_filename(filename)?;
+        let target_path = self.models_dir.join(&clean_name);
         if !target_path.exists() {
-            return Err(format!("Model '{}' is not installed", filename));
+            return Err(format!("Model '{}' is not installed", clean_name));
         }
-        *self.active_asr_filename.write() = filename.to_string();
-        self.load_models(threads)?;
+        let previous_active = self.active_asr_filename.read().clone();
+        // Safely release previous model reference before loading the new model.
+        *self.loaded_models.write() = None;
+        *self.active_asr_filename.write() = clean_name;
+        self.info.write().metadata = None;
+
+        if let Err(err) = self.load_models(threads) {
+            *self.active_asr_filename.write() = previous_active;
+            self.refresh_status();
+            return Err(err);
+        }
         Ok(self.get_info())
     }
 
@@ -475,6 +577,7 @@ impl ModelManager {
         target_filename: &str,
         raw_or_gz_bytes: &[u8],
     ) -> Result<InstalledModelEntry, String> {
+        let clean_name = validate_safe_model_filename(target_filename)?;
         let decompressed = decompress_if_gzipped(raw_or_gz_bytes)?;
         if decompressed.len() < 4 {
             return Err("Downloaded model file is too short to be valid".to_string());
@@ -505,16 +608,15 @@ impl ModelManager {
             .into_iter()
             .map(|s| s.to_string())
             .collect();
+        if langs.is_empty() {
+            return Err("ASR model contains no supported languages.".to_string());
+        }
         let meta = tinyasr::inspect_tzf_metadata(&decompressed)
             .ok()
             .map(ModelMetadataDto::from);
 
-        let clean_name = target_filename.trim_end_matches(".gz").to_string();
         let dest_path = self.models_dir.join(&clean_name);
-        let mut f = File::create(&dest_path)
-            .map_err(|e| format!("Failed to create model file {:?}: {e}", dest_path))?;
-        f.write_all(&decompressed)
-            .map_err(|e| format!("Failed to write model file: {e}"))?;
+        atomic_write_file(&dest_path, &decompressed)?;
 
         let active = self.active_asr_filename.read().clone() == clean_name;
         let loaded = active && self.loaded_models.read().is_some();
@@ -531,19 +633,20 @@ impl ModelManager {
     }
 
     pub fn delete_installed_model(&self, filename: &str) -> Result<(), String> {
+        let clean_name = validate_safe_model_filename(filename)?;
         let active = self.active_asr_filename.read().clone();
-        if filename == active {
+        if clean_name == active {
             return Err(
                 "Cannot delete the currently active model. Switch to another model first."
                     .to_string(),
             );
         }
-        let path = self.models_dir.join(filename);
+        let path = self.models_dir.join(&clean_name);
         if !path.exists() {
-            return Err(format!("Model '{}' not found", filename));
+            return Err(format!("Model '{}' not found", clean_name));
         }
         fs::remove_file(&path)
-            .map_err(|e| format!("Failed to delete model '{}': {e}", filename))?;
+            .map_err(|e| format!("Failed to delete model '{}': {e}", clean_name))?;
         Ok(())
     }
 

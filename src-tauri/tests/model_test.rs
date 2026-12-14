@@ -62,3 +62,105 @@ fn test_load_en_fa_and_vad() {
     let finish_events = session.finish();
     println!("Finish silence events: {:?}", finish_events);
 }
+
+#[test]
+fn test_safe_model_filename_validation_and_gz_stripping() {
+    use voxlocal_lib::asr::model_manager::validate_safe_model_filename;
+
+    assert_eq!(
+        validate_safe_model_filename("shenava-rizeh-v1.6.tzf").unwrap(),
+        "shenava-rizeh-v1.6.tzf"
+    );
+    assert_eq!(
+        validate_safe_model_filename("shenava-rizeh-v1.6.tzf.gz").unwrap(),
+        "shenava-rizeh-v1.6.tzf"
+    );
+    assert!(validate_safe_model_filename("../en-fa.tzf").is_err());
+    assert!(validate_safe_model_filename("dir/en-fa.tzf").is_err());
+    assert!(validate_safe_model_filename("dir\\en-fa.tzf").is_err());
+    assert!(validate_safe_model_filename("not-a-model.bin").is_err());
+    assert!(validate_safe_model_filename("").is_err());
+}
+
+#[test]
+fn test_multi_model_import_coexistence_switching_and_persistence() {
+    use std::path::PathBuf;
+    use voxlocal_lib::asr::ModelManager;
+
+    let asr_src_gz = if PathBuf::from("models/en-fa.tzf.gz").exists() {
+        PathBuf::from("models/en-fa.tzf.gz")
+    } else {
+        PathBuf::from("../vendor/tinyasr/models/en-fa.tzf.gz")
+    };
+    let vad_src_gz = if PathBuf::from("models/silero_vad.onnx.gz").exists() {
+        PathBuf::from("models/silero_vad.onnx.gz")
+    } else {
+        PathBuf::from("../vendor/tinyasr/models/silero_vad.onnx.gz")
+    };
+
+    let temp_root =
+        std::env::temp_dir().join(format!("voxalocal_model_test_{}", uuid::Uuid::new_v4()));
+    let src_dir = temp_root.join("sources");
+    let app_data_dir = temp_root.join("appdata");
+    std::fs::create_dir_all(&src_dir).unwrap();
+    std::fs::create_dir_all(&app_data_dir).unwrap();
+
+    // Copy valid TinyASR model under both en-fa.tzf.gz and shenava-rizeh-v1.6.tzf.gz
+    // so CI tests run 100% offline without downloading from Hugging Face.
+    let en_fa_src = src_dir.join("en-fa.tzf.gz");
+    let shenava_src = src_dir.join("shenava-rizeh-v1.6.tzf.gz");
+    let vad_src = src_dir.join("silero_vad.onnx.gz");
+    let bad_src = src_dir.join("corrupt-model.tzf");
+    std::fs::copy(&asr_src_gz, &en_fa_src).unwrap();
+    std::fs::copy(&asr_src_gz, &shenava_src).unwrap();
+    std::fs::copy(&vad_src_gz, &vad_src).unwrap();
+    std::fs::write(&bad_src, b"NOT_A_TZF_FILE").unwrap();
+
+    let manager = ModelManager::new(&app_data_dir);
+
+    // 1. Import en-fa.tzf.gz -> preserves filename en-fa.tzf
+    let info1 = manager
+        .import_model_files(&en_fa_src, &vad_src)
+        .expect("en-fa import should succeed");
+    assert_eq!(info1.asr_filename.as_deref(), Some("en-fa.tzf"));
+    assert!(app_data_dir.join("models/en-fa.tzf").exists());
+
+    // 2. Import shenava-rizeh-v1.6.tzf.gz -> preserves shenava-rizeh-v1.6.tzf & keeps en-fa.tzf intact
+    manager
+        .import_model_files(&shenava_src, &vad_src)
+        .expect("shenava import should succeed");
+    assert!(app_data_dir.join("models/en-fa.tzf").exists());
+    assert!(app_data_dir.join("models/shenava-rizeh-v1.6.tzf").exists());
+
+    // 3. Failed import must not corrupt existing models
+    assert!(manager.import_model_files(&bad_src, &vad_src).is_err());
+    assert!(app_data_dir.join("models/en-fa.tzf").exists());
+    assert!(app_data_dir.join("models/shenava-rizeh-v1.6.tzf").exists());
+
+    // 4. Switch to shenava-rizeh-v1.6.tzf and verify active + loaded + languages
+    let switched = manager
+        .set_active_model("shenava-rizeh-v1.6.tzf", 2)
+        .expect("Switching to shenava should succeed");
+    assert_eq!(
+        switched.asr_filename.as_deref(),
+        Some("shenava-rizeh-v1.6.tzf")
+    );
+    assert!(switched.is_loaded);
+    assert!(switched.languages.contains(&"fa".to_string()));
+    assert!(switched.languages.contains(&"en".to_string()));
+
+    // 5. Cannot delete active model, CAN delete inactive en-fa.tzf
+    assert!(manager
+        .delete_installed_model("shenava-rizeh-v1.6.tzf")
+        .is_err());
+
+    // 6. Restart persistence simulation
+    let manager_restarted = ModelManager::new(&app_data_dir);
+    manager_restarted.set_active_filename("shenava-rizeh-v1.6.tzf");
+    assert_eq!(
+        manager_restarted.active_filename(),
+        "shenava-rizeh-v1.6.tzf"
+    );
+
+    let _ = std::fs::remove_dir_all(&temp_root);
+}

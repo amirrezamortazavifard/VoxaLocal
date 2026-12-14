@@ -25,7 +25,12 @@ Voice Activity Detection uses **Silero VAD v5**:
 
 ---
 
-## 3. Speech Training Datasets Attribution
+## 3. Additional Speech Models & Datasets Attribution
+
+- **Shenava Rizeh v1.6 (`shenava-rizeh-v1.6.tzf`)**:
+  - **Source**: [Reza2kn/Shenava-Rizeh-v1.6](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6) on Hugging Face
+  - **Format**: TinyASR `TZF3` Zipformer2 RNN-T (Persian & English)
+  - Respects upstream model card and license terms.
 
 The speech recognition models were trained primarily on:
 - **YODAS v3 Corpus**: [ESPnet YODAS v3](https://huggingface.co/datasets/espnet/yodas3), released under Creative Commons Attribution 3.0 (CC BY 3.0).

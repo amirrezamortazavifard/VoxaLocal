@@ -145,10 +145,19 @@ pub fn run() {
                 let file_transcription_manager = Arc::new(crate::commands::file_commands::FileTranscriptionManager::default());
                 let updater_state = Arc::new(crate::system::updater::UpdaterState::new(app_data_dir.clone()));
                 let gemini_state = Arc::new(GeminiState::new());
-                let saved_gemini = match settings_repo.get(GEMINI_SETTINGS_KEY) {
-                    Ok(Some(raw)) => GeminiSettings::from_persisted_json(&raw),
-                    _ => GeminiSettings::default(),
+                let (saved_gemini, gemini_migrated) = match settings_repo.get(GEMINI_SETTINGS_KEY) {
+                    Ok(Some(raw)) => GeminiSettings::from_persisted_json_with_migration(&raw),
+                    _ => (GeminiSettings::default(), false),
                 };
+                if gemini_migrated {
+                    if let Ok(serialized) = serde_json::to_string(&saved_gemini) {
+                        let _ = settings_repo.set(GEMINI_SETTINGS_KEY, &serialized);
+                        log::info!(
+                            "Migrated legacy Gemini model selection to '{}'.",
+                            saved_gemini.model
+                        );
+                    }
+                }
                 let saved_exec_mode = match settings_repo.get(EXECUTION_MODE_KEY) {
                     Ok(Some(raw)) => serde_json::from_str::<ExecutionMode>(&raw).unwrap_or_default(),
                     _ => ExecutionMode::Offline,

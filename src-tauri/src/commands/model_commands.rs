@@ -6,13 +6,35 @@ use std::sync::Arc;
 use std::time::Instant;
 use tauri::{AppHandle, Emitter, State};
 
-use crate::asr::model_manager::InstalledModelEntry;
-use crate::asr::{ModelInfo, ModelManager};
+use crate::asr::model_manager::{validate_safe_model_filename, InstalledModelEntry};
+use crate::asr::{AsrEngine, ModelInfo, ModelManager};
 use crate::storage::SettingsRepository;
 use crate::system::updater::build_https_agent;
 
 const GITHUB_MODELS_API: &str =
     "https://api.github.com/repos/amirrezamortazavifard/VoxaLocal/contents/models";
+const HF_SHENAVA_TREE_API: &str =
+    "https://huggingface.co/api/models/Reza2kn/Shenava-Rizeh-v1.6/tree/main";
+const HF_SHENAVA_MODEL_URL: &str =
+    "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6/resolve/main/shenava-rizeh-v1.6.tzf";
+const HF_SHENAVA_VAD_URL: &str =
+    "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6/resolve/main/silero_vad.onnx";
+const SHENAVA_FILENAME: &str = "shenava-rizeh-v1.6.tzf";
+
+#[derive(Deserialize)]
+struct HfTreeItem {
+    path: String,
+    #[serde(default)]
+    size: u64,
+    #[serde(default)]
+    lfs: Option<HfLfsInfo>,
+}
+
+#[derive(Deserialize)]
+struct HfLfsInfo {
+    #[serde(default)]
+    size: u64,
+}
 
 #[derive(Deserialize)]
 struct GitHubContentItem {
@@ -53,6 +75,11 @@ fn describe_model(stem: &str) -> (&'static str, &'static str, Vec<&'static str>)
         "en-fa.tzf" => (
             "فارسی + انگلیسی (پیش‌فرض)",
             "Persian + English (Default)",
+            vec!["FA", "EN"],
+        ),
+        "shenava-rizeh-v1.6.tzf" => (
+            "شنوا ریزه v1.6 — فارسی و انگلیسی",
+            "Shenava Rizeh v1.6 — Persian & English",
             vec!["FA", "EN"],
         ),
         "ar.tzf" => (
@@ -127,10 +154,19 @@ pub fn set_active_model(
     filename: String,
     threads: Option<usize>,
     model_manager: State<'_, Arc<ModelManager>>,
+    asr_engine: State<'_, Arc<AsrEngine>>,
     settings_repo: State<'_, Arc<SettingsRepository>>,
 ) -> Result<ModelInfo, String> {
-    let info = model_manager.set_active_model(&filename, threads.unwrap_or(4))?;
-    let _ = settings_repo.set("active_asr_model", &filename);
+    if asr_engine.is_recording() {
+        return Err(
+            "Cannot switch ASR model while a recognition session is active. Please stop recording first."
+                .to_string(),
+        );
+    }
+    let effective_threads = threads.unwrap_or_else(|| asr_engine.settings().threads);
+    let info = model_manager.set_active_model(&filename, effective_threads)?;
+    let persisted_name = info.asr_filename.as_deref().unwrap_or(&filename);
+    let _ = settings_repo.set("active_asr_model", persisted_name);
     Ok(info)
 }
 
@@ -142,6 +178,60 @@ pub fn delete_installed_model(
     model_manager.delete_installed_model(&filename)
 }
 
+fn discover_shenava_remote_info(
+    agent: &ureq::Agent,
+    installed: &[InstalledModelEntry],
+    active_name: &str,
+) -> Result<RemoteModelInfo, String> {
+    let mut size_bytes: u64 = 0;
+
+    if let Ok(resp) = agent
+        .get(HF_SHENAVA_TREE_API)
+        .set("User-Agent", "VoxaLocal-ModelHub")
+        .set("Accept", "application/json")
+        .call()
+    {
+        if let Ok(items) = resp.into_json::<Vec<HfTreeItem>>() {
+            if let Some(entry) = items.into_iter().find(|i| i.path == SHENAVA_FILENAME) {
+                size_bytes = entry
+                    .lfs
+                    .as_ref()
+                    .map(|l| l.size)
+                    .filter(|&s| s > 0)
+                    .unwrap_or(entry.size);
+            }
+        }
+    }
+
+    if size_bytes == 0 {
+        let head_resp = agent
+            .head(HF_SHENAVA_MODEL_URL)
+            .set("User-Agent", "VoxaLocal-ModelHub")
+            .call()
+            .map_err(|e| format!("Failed to query Shenava Rizeh v1.6 on Hugging Face: {e}"))?;
+        size_bytes = head_resp
+            .header("Content-Length")
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(0);
+    }
+
+    let (name_fa, name_en, langs) = describe_model(SHENAVA_FILENAME);
+    let is_installed = installed.iter().any(|m| m.filename == SHENAVA_FILENAME);
+    let is_active = SHENAVA_FILENAME == active_name;
+
+    Ok(RemoteModelInfo {
+        filename: SHENAVA_FILENAME.to_string(),
+        target_filename: SHENAVA_FILENAME.to_string(),
+        display_name_fa: name_fa.to_string(),
+        display_name_en: name_en.to_string(),
+        languages: langs.into_iter().map(|s| s.to_string()).collect(),
+        size_bytes,
+        download_url: HF_SHENAVA_MODEL_URL.to_string(),
+        is_installed,
+        is_active,
+    })
+}
+
 #[tauri::command]
 pub async fn fetch_remote_models(
     model_manager: State<'_, Arc<ModelManager>>,
@@ -151,44 +241,71 @@ pub async fn fetch_remote_models(
 
     tauri::async_runtime::spawn_blocking(move || {
         let agent = build_https_agent(8, 15)?;
-        let resp = agent
+        let mut models = Vec::new();
+        let mut errors = Vec::new();
+
+        match agent
             .get(GITHUB_MODELS_API)
             .set("User-Agent", "VoxaLocal-ModelHub")
             .set("Accept", "application/vnd.github+json")
             .call()
-            .map_err(|e| format!("Failed to fetch GitHub models list: {e}"))?;
+        {
+            Ok(resp) => match resp.into_json::<Vec<GitHubContentItem>>() {
+                Ok(items) => {
+                    for item in items {
+                        if item.item_type != "file" {
+                            continue;
+                        }
+                        if !(item.name.ends_with(".tzf.gz") || item.name.ends_with(".tzf")) {
+                            continue;
+                        }
+                        let Some(url) = item.download_url else {
+                            continue;
+                        };
+                        let target_filename = item
+                            .name
+                            .strip_suffix(".gz")
+                            .unwrap_or(&item.name)
+                            .to_string();
+                        let (name_fa, name_en, langs) = describe_model(&target_filename);
+                        let is_installed = installed.iter().any(|m| m.filename == target_filename);
+                        let is_active = target_filename == active_name;
 
-        let items: Vec<GitHubContentItem> = resp
-            .into_json()
-            .map_err(|e| format!("Invalid GitHub models API response: {e}"))?;
+                        models.push(RemoteModelInfo {
+                            filename: item.name,
+                            target_filename,
+                            display_name_fa: name_fa.to_string(),
+                            display_name_en: name_en.to_string(),
+                            languages: langs.into_iter().map(|s| s.to_string()).collect(),
+                            size_bytes: item.size,
+                            download_url: url,
+                            is_installed,
+                            is_active,
+                        });
+                    }
+                }
+                Err(e) => errors.push(format!("Invalid GitHub models API response: {e}")),
+            },
+            Err(e) => errors.push(format!("Failed to fetch GitHub models list: {e}")),
+        }
 
-        let mut models = Vec::new();
-        for item in items {
-            if item.item_type != "file" {
-                continue;
+        match discover_shenava_remote_info(&agent, &installed, &active_name) {
+            Ok(shenava) => {
+                if !models
+                    .iter()
+                    .any(|m| m.target_filename == shenava.target_filename)
+                {
+                    models.push(shenava);
+                }
             }
-            if !(item.name.ends_with(".tzf.gz") || item.name.ends_with(".tzf")) {
-                continue;
+            Err(e) => {
+                log::warn!("Hugging Face Shenava discovery warning: {e}");
+                errors.push(e);
             }
-            let Some(url) = item.download_url else {
-                continue;
-            };
-            let target_filename = item.name.trim_end_matches(".gz").to_string();
-            let (name_fa, name_en, langs) = describe_model(&target_filename);
-            let is_installed = installed.iter().any(|m| m.filename == target_filename);
-            let is_active = target_filename == active_name;
+        }
 
-            models.push(RemoteModelInfo {
-                filename: item.name,
-                target_filename,
-                display_name_fa: name_fa.to_string(),
-                display_name_en: name_en.to_string(),
-                languages: langs.into_iter().map(|s| s.to_string()).collect(),
-                size_bytes: item.size,
-                download_url: url,
-                is_installed,
-                is_active,
-            });
+        if models.is_empty() && !errors.is_empty() {
+            return Err(errors.join(" | "));
         }
 
         models.sort_by(|a, b| {
@@ -212,11 +329,28 @@ pub async fn download_and_install_model(
     expected_size: Option<u64>,
     model_manager: State<'_, Arc<ModelManager>>,
 ) -> Result<InstalledModelEntry, String> {
+    let clean_target = validate_safe_model_filename(&filename)?;
     let manager = Arc::clone(&model_manager);
     manager.download_cancel.store(false, Ordering::SeqCst);
 
     tauri::async_runtime::spawn_blocking(move || {
         let agent = build_https_agent(10, 180)?;
+
+        // Only download companion Silero VAD if silero_vad.onnx is not already installed.
+        if !manager.has_vad_model() {
+            let vad_resp = agent
+                .get(HF_SHENAVA_VAD_URL)
+                .set("User-Agent", "VoxaLocal-ModelDownloader")
+                .call()
+                .map_err(|e| format!("Failed to download companion Silero VAD: {e}"))?;
+            let mut vad_bytes = Vec::new();
+            vad_resp
+                .into_reader()
+                .read_to_end(&mut vad_bytes)
+                .map_err(|e| format!("Network error while downloading Silero VAD: {e}"))?;
+            manager.install_vad_model_bytes(&vad_bytes)?;
+        }
+
         let resp = agent
             .get(&download_url)
             .set("User-Agent", "VoxaLocal-ModelDownloader")
@@ -297,7 +431,7 @@ pub async fn download_and_install_model(
             },
         );
 
-        let entry = manager.install_asr_model_bytes(&filename, &downloaded_bytes)?;
+        let entry = manager.install_asr_model_bytes(&clean_target, &downloaded_bytes)?;
 
         let _ = app_handle.emit(
             "model://download-progress",
