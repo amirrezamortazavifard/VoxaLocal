@@ -145,6 +145,16 @@ html.theme-light .bg-\[\#121316\] {
   border-color: rgba(15, 23, 42, 0.14) !important;
 }
 
+html.theme-light .bg-\[\#111217\]\/\[0\.95\] {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.18), 0 0 0 1px rgba(15, 23, 42, 0.1) !important;
+}
+
+html.theme-light .bg-\[\#181922\]\/95 {
+  background-color: rgba(241, 245, 249, 0.96) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.08) !important;
+}
+
 html.theme-light .bg-\[\#12141a\],
 html.theme-light .bg-\[\#141518\],
 html.theme-light .bg-\[\#151820\],
@@ -237,12 +247,14 @@ html.theme-light .text-white:not([class*="bg-cyan-500"]):not([class*="bg-cyan-60
 
 /* Accent readability on light backgrounds */
 html.theme-light .text-cyan-400,
-html.theme-light .text-cyan-300 {
+html.theme-light .text-cyan-300,
+html.theme-light .text-cyan-200 {
   color: #0284c7 !important;
 }
 
 html.theme-light .text-emerald-400,
-html.theme-light .text-emerald-300 {
+html.theme-light .text-emerald-300,
+html.theme-light .text-emerald-200 {
   color: #059669 !important;
 }
 
@@ -252,7 +264,8 @@ html.theme-light .text-indigo-300 {
 }
 
 html.theme-light .text-amber-400,
-html.theme-light .text-amber-300 {
+html.theme-light .text-amber-300,
+html.theme-light .text-amber-200 {
   color: #d97706 !important;
 }
 
