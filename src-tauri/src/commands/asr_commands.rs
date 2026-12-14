@@ -62,7 +62,12 @@ pub fn start_recording(
         let models = asr_engine.ensure_models_loaded()?;
         // Release standby wake-word stream strictly before opening active capture.
         wake_word.pause();
-        asr_engine.start_recording(app.clone(), models, SessionOrigin::Studio, client_session_id)
+        asr_engine.start_recording(
+            app.clone(),
+            models,
+            SessionOrigin::Studio,
+            client_session_id,
+        )
     };
 
     let session_id = match session_result {
@@ -111,7 +116,12 @@ pub fn start_recording(
         )?
     } else {
         let models = asr_engine.ensure_models_loaded()?;
-        asr_engine.start_recording(app.clone(), models, SessionOrigin::Studio, client_session_id)?
+        asr_engine.start_recording(
+            app.clone(),
+            models,
+            SessionOrigin::Studio,
+            client_session_id,
+        )?
     };
 
     if let Err(e) = audio_capture.start_capture(app, Arc::clone(&asr_engine)) {

@@ -69,7 +69,19 @@ pub fn decode_audio_file(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
 
     let prefer_ffmpeg = matches!(
         ext.as_str(),
-        "avi" | "wmv" | "flv" | "3gp" | "ts" | "mts" | "m2ts" | "mpg" | "mpeg" | "vob" | "rm" | "rmvb" | "asf"
+        "avi"
+            | "wmv"
+            | "flv"
+            | "3gp"
+            | "ts"
+            | "mts"
+            | "m2ts"
+            | "mpg"
+            | "mpeg"
+            | "vob"
+            | "rm"
+            | "rmvb"
+            | "asf"
     );
 
     if prefer_ffmpeg {
@@ -88,10 +100,12 @@ pub fn decode_audio_file(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
         Ok(_) => decode_with_ffmpeg(file_path)
             .map_err(|e| format!("Decoded audio stream was empty and FFmpeg fallback failed: {e}")),
         Err(sym_err) => {
-            log::info!("Symphonia could not decode {:?} ({sym_err}); trying FFmpeg fallback...", file_path);
-            decode_with_ffmpeg(file_path).map_err(|ff_err| {
-                format!("{sym_err} (FFmpeg fallback: {ff_err})")
-            })
+            log::info!(
+                "Symphonia could not decode {:?} ({sym_err}); trying FFmpeg fallback...",
+                file_path
+            );
+            decode_with_ffmpeg(file_path)
+                .map_err(|ff_err| format!("{sym_err} (FFmpeg fallback: {ff_err})"))
         }
     }
 }
@@ -99,7 +113,11 @@ pub fn decode_audio_file(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
 fn resolve_ffmpeg_binary() -> String {
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
-            let local = dir.join(if cfg!(windows) { "ffmpeg.exe" } else { "ffmpeg" });
+            let local = dir.join(if cfg!(windows) {
+                "ffmpeg.exe"
+            } else {
+                "ffmpeg"
+            });
             if local.is_file() {
                 return local.to_string_lossy().to_string();
             }
@@ -111,25 +129,20 @@ fn resolve_ffmpeg_binary() -> String {
 fn decode_with_ffmpeg(file_path: &Path) -> Result<(Vec<f32>, u32), String> {
     let ffmpeg_bin = resolve_ffmpeg_binary();
     let mut cmd = std::process::Command::new(&ffmpeg_bin);
-    cmd.args([
-        "-hide_banner",
-        "-loglevel",
-        "error",
-        "-i",
-    ])
-    .arg(file_path)
-    .args([
-        "-vn",
-        "-acodec",
-        "pcm_f32le",
-        "-ar",
-        "16000",
-        "-ac",
-        "1",
-        "-f",
-        "f32le",
-        "pipe:1",
-    ]);
+    cmd.args(["-hide_banner", "-loglevel", "error", "-i"])
+        .arg(file_path)
+        .args([
+            "-vn",
+            "-acodec",
+            "pcm_f32le",
+            "-ar",
+            "16000",
+            "-ac",
+            "1",
+            "-f",
+            "f32le",
+            "pipe:1",
+        ]);
 
     #[cfg(windows)]
     {

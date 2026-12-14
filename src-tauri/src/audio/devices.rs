@@ -71,9 +71,9 @@ pub fn get_input_device(
     let host = cpal::default_host();
 
     if let Some("__loopback_default__") = name {
-        let device = host
-            .default_output_device()
-            .ok_or_else(|| "No default audio output device found for system audio loopback".to_string())?;
+        let device = host.default_output_device().ok_or_else(|| {
+            "No default audio output device found for system audio loopback".to_string()
+        })?;
         let config = device
             .default_output_config()
             .map_err(|e| format!("Failed to get default output config for loopback: {e}"))?;
