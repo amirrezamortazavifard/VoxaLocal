@@ -125,25 +125,57 @@ html.theme-light ::-webkit-scrollbar-thumb:hover {
 }
 
 /* Surface backgrounds */
-html.theme-light .bg-\[\#111215\],
+html.theme-light .bg-\[\#0b0d12\],
 html.theme-light .bg-\[\#0e0f13\],
+html.theme-light .bg-\[\#111215\],
+html.theme-light .bg-\[\#111217\],
 html.theme-light .bg-navy-950,
-html.theme-light .bg-navy-950\/95 {
+html.theme-light .bg-navy-950\/60,
+html.theme-light .bg-navy-950\/70,
+html.theme-light .bg-navy-950\/80,
+html.theme-light .bg-navy-950\/85,
+html.theme-light .bg-navy-950\/90,
+html.theme-light .bg-navy-950\/95,
+html.theme-light .bg-slate-950 {
   background-color: #f4f6f9 !important;
 }
 
+html.theme-light .bg-\[\#121316\] {
+  background-color: #f8fafc !important;
+  border-color: rgba(15, 23, 42, 0.14) !important;
+}
+
+html.theme-light .bg-\[\#12141a\],
 html.theme-light .bg-\[\#141518\],
 html.theme-light .bg-\[\#151820\],
 html.theme-light .bg-\[\#18191d\],
+html.theme-light .bg-\[\#181922\],
 html.theme-light .bg-\[\#1a1d24\],
+html.theme-light .bg-\[\#1e2330\],
 html.theme-light .bg-navy-900,
-html.theme-light .bg-navy-900\/80,
+html.theme-light .bg-navy-900\/40,
+html.theme-light .bg-navy-900\/50,
 html.theme-light .bg-navy-900\/60,
-html.theme-light .bg-slate-950,
+html.theme-light .bg-navy-900\/70,
+html.theme-light .bg-navy-900\/80,
+html.theme-light .bg-navy-900\/90,
 html.theme-light .bg-slate-900,
 html.theme-light .bg-slate-900\/80,
 html.theme-light .bg-slate-900\/60 {
   background-color: #ffffff !important;
+}
+
+html.theme-light .bg-\[\#1a1b20\],
+html.theme-light .bg-\[\#252830\] {
+  background-color: #e2e8f0 !important;
+}
+
+html.theme-light .bg-\[\#1b232c\] {
+  background-color: #e0f2fe !important;
+}
+
+html.theme-light .bg-\[\#24211a\] {
+  background-color: #fef3c7 !important;
 }
 
 html.theme-light .bg-white\/\[0\.02\],
@@ -155,21 +187,29 @@ html.theme-light .bg-white\/\[0\.08\] {
   background-color: rgba(15, 23, 42, 0.04) !important;
 }
 
+html.theme-light .hover\:bg-white\/\[0\.04\]:hover,
 html.theme-light .hover\:bg-white\/\[0\.06\]:hover,
 html.theme-light .hover\:bg-white\/\[0\.08\]:hover,
-html.theme-light .hover\:bg-white\/10:hover {
-  background-color: rgba(15, 23, 42, 0.08) !important;
+html.theme-light .hover\:bg-white\/10:hover,
+html.theme-light .hover\:bg-slate-800\/40:hover {
+  background-color: rgba(15, 23, 42, 0.06) !important;
 }
 
 /* Borders */
+html.theme-light .border-white\/5,
+html.theme-light .border-white\/\[0\.04\],
 html.theme-light .border-white\/\[0\.05\],
 html.theme-light .border-white\/\[0\.06\],
 html.theme-light .border-white\/\[0\.07\],
 html.theme-light .border-white\/\[0\.08\],
 html.theme-light .border-white\/10,
 html.theme-light .border-slate-800,
+html.theme-light .border-slate-800\/40,
+html.theme-light .border-slate-800\/60,
 html.theme-light .border-slate-800\/80,
-html.theme-light .border-slate-700 {
+html.theme-light .border-slate-800\/90,
+html.theme-light .border-slate-700,
+html.theme-light .border-slate-700\/80 {
   border-color: rgba(15, 23, 42, 0.11) !important;
 }
 
@@ -226,6 +266,11 @@ html.theme-light input,
 html.theme-light textarea,
 html.theme-light select {
   color: #0f172a;
+}
+
+html.theme-light input::placeholder,
+html.theme-light textarea::placeholder {
+  color: #64748b !important;
 }
 
 html.theme-light select option {

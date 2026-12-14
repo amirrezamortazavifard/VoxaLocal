@@ -124,11 +124,11 @@ export const HistoryView: React.FC = () => {
                       : 'bg-navy-900/60 border-slate-800/80 hover:bg-slate-800/40'
                   }`}
                 >
-                  <div className="flex items-center justify-between mb-1.5">
-                    <h3 className="text-xs font-semibold text-slate-200 truncate max-w-[170px]">
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <h3 className="text-xs font-semibold text-slate-200 truncate flex-1 min-w-0">
                       {record.title}
                     </h3>
-                    <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20" dir="ltr">
+                    <span className="text-[10px] font-mono text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded border border-cyan-500/20 shrink-0" dir="ltr">
                       {record.language}
                     </span>
                   </div>
@@ -137,9 +137,11 @@ export const HistoryView: React.FC = () => {
                     {record.text}
                   </p>
 
-                  <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono" dir="ltr">
-                    <span>{record.wordCount} words</span>
-                    <span>{record.durationSecs.toFixed(0)}s</span>
+                  <div className="flex items-center justify-between text-[11px] text-slate-500 font-mono">
+                    <span>
+                      {record.wordCount} {t('wordsCount')}
+                    </span>
+                    <span dir="ltr">{record.durationSecs.toFixed(0)}s</span>
                   </div>
                 </div>
               );

@@ -293,8 +293,8 @@ export const VocalModeView: React.FC = () => {
 
         {/* Auto-stop & Sound Feedback Toggles */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1 text-xs">
-          <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-navy-950/60 border border-white/[0.06] cursor-pointer">
-            <span className="text-slate-300 truncate">{t('vaAutoStopSilenceLabel')}</span>
+          <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-navy-950/60 border border-white/[0.06] cursor-pointer">
+            <span className="text-slate-300 leading-snug">{t('vaAutoStopSilenceLabel')}</span>
             <input
               type="checkbox"
               checked={autoStopOnSilence}
@@ -303,8 +303,8 @@ export const VocalModeView: React.FC = () => {
             />
           </label>
 
-          <label className="flex items-center justify-between gap-2 p-3 rounded-xl bg-navy-950/60 border border-white/[0.06] cursor-pointer">
-            <span className="text-slate-300 truncate">{t('vaSoundFeedbackLabel')}</span>
+          <label className="flex items-center justify-between gap-3 p-3 rounded-xl bg-navy-950/60 border border-white/[0.06] cursor-pointer">
+            <span className="text-slate-300 leading-snug">{t('vaSoundFeedbackLabel')}</span>
             <input
               type="checkbox"
               checked={soundFeedback}

@@ -150,10 +150,10 @@ export const ShortcutsView: React.FC = () => {
         </h3>
 
         {/* Auto-paste */}
-        <div className="flex items-center justify-between py-2 border-b border-white/[0.04]">
-          <div className="flex items-center gap-3">
-            <ClipboardPaste className="w-4 h-4 text-cyan-400" />
-            <div>
+        <div className="flex items-center justify-between gap-4 py-2 border-b border-white/[0.04]">
+          <div className="flex items-center gap-3 min-w-0">
+            <ClipboardPaste className="w-4 h-4 text-cyan-400 shrink-0" />
+            <div className="min-w-0">
               <p className="text-xs font-medium text-white">{t('autoPasteLabel')}</p>
               <p className="text-[11px] text-slate-400">
                 {language === 'fa'
@@ -165,7 +165,7 @@ export const ShortcutsView: React.FC = () => {
 
           <button
             onClick={() => handleSave({ ...settings, autoPaste: !settings.autoPaste })}
-            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+            className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer shrink-0 ${
               settings.autoPaste
                 ? 'bg-cyan-500 text-slate-950'
                 : 'bg-white/[0.05] text-slate-400'
