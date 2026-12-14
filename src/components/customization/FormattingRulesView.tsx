@@ -90,7 +90,7 @@ export const FormattingRulesView: React.FC = () => {
     <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto space-y-6 font-sans select-none text-slate-200">
       <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
         <div>
-          <h2 className="text-xl font-bold text-white flex items-center space-x-2.5 space-x-reverse">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
             <AlignLeft className="w-5 h-5 text-blue-400" />
             <span>{t('tabFormattingRules')}</span>
           </h2>
@@ -102,7 +102,7 @@ export const FormattingRulesView: React.FC = () => {
         </div>
 
         {savedFeedback && (
-          <span className="flex items-center space-x-1.5 space-x-reverse text-xs text-emerald-400 animate-fade-in">
+          <span className="flex items-center gap-1.5 text-xs text-emerald-400 animate-fade-in">
             <Check className="w-4 h-4" />
             <span>{t('saved')}</span>
           </span>
@@ -174,7 +174,7 @@ export const FormattingRulesView: React.FC = () => {
         />
         <button
           type="submit"
-          className="flex items-center space-x-1.5 space-x-reverse px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs transition-colors cursor-pointer shadow-sm"
+          className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs transition-colors cursor-pointer shadow-sm"
         >
           <Plus className="w-4 h-4" />
           <span>{language === 'fa' ? 'افزودن قاعده' : 'Add Rule'}</span>
@@ -188,7 +188,7 @@ export const FormattingRulesView: React.FC = () => {
             key={rule.id}
             className="flex items-center justify-between px-4 py-2.5 rounded-xl bg-white/[0.02] hover:bg-white/[0.05] border border-white/[0.04] transition-all group"
           >
-            <div className="flex items-center space-x-3 space-x-reverse">
+            <div className="flex items-center gap-3">
               <button
                 onClick={() => handleToggleRule(rule.id)}
                 className="cursor-pointer"

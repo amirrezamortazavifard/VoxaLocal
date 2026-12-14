@@ -154,22 +154,22 @@ export const HistoryView: React.FC = () => {
               <div className="flex items-center justify-between pb-4 border-b border-slate-800 flex-wrap gap-2">
                 <div>
                   <h3 className="text-sm font-bold text-slate-100">{selectedRecord.title}</h3>
-                  <div className="flex items-center space-x-3 space-x-reverse text-xs text-slate-500 mt-1">
-                    <span className="flex items-center space-x-1 space-x-reverse">
+                  <div className="flex items-center gap-3 text-xs text-slate-500 mt-1">
+                    <span className="flex items-center gap-1">
                       <Calendar className="w-3 h-3 text-cyan-400" />
                       <span>{selectedRecord.createdAt}</span>
                     </span>
-                    <span className="flex items-center space-x-1 space-x-reverse">
+                    <span className="flex items-center gap-1">
                       <Clock className="w-3 h-3 text-cyan-400" />
                       <span dir="ltr">{selectedRecord.durationSecs.toFixed(1)}s</span>
                     </span>
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-2 space-x-reverse">
+                <div className="flex items-center gap-2">
                   <button
                     onClick={() => handleCopy(selectedRecord.id, selectedRecord.text)}
-                    className="flex items-center space-x-1 space-x-reverse px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors shadow-sm"
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition-colors shadow-sm"
                   >
                     {copiedId === selectedRecord.id ? (
                       <Check className="w-3.5 h-3.5 text-emerald-400" />

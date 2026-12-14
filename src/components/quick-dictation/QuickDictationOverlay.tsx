@@ -558,7 +558,7 @@ export const QuickDictationOverlay: React.FC = () => {
         {overlayState === 'error' ? (
           /* ================= ERROR VIEW ================= */
           <div className="flex flex-col flex-1 justify-between p-4">
-            <div className="flex items-center space-x-2 space-x-reverse text-rose-400 text-xs font-bold">
+            <div className="flex items-center gap-2 text-rose-400 text-xs font-bold">
               <AlertCircle className="w-4 h-4" />
               <span>{language === 'fa' ? 'خطای دیکته صوتی' : 'Dictation Error'}</span>
             </div>
@@ -589,7 +589,7 @@ export const QuickDictationOverlay: React.FC = () => {
           <div className="flex flex-col flex-1 min-h-0 px-4 pt-2.5 pb-3 justify-between">
             {/* 2. Centered Recording Status + Glowing Cyan/Blue Circular Waveform */}
             <div className="flex flex-col items-center shrink-0">
-              <div className="flex items-center space-x-1.5 space-x-reverse text-[11px] font-medium mb-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-medium mb-1">
                 <span className="relative flex h-2 w-2">
                   {isRecording && (
                     <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
@@ -753,7 +753,7 @@ export const QuickDictationOverlay: React.FC = () => {
                   rawTranscriptBeforeAi !== null && !isRefiningGemini ? (
                     <button
                       onClick={handleUndoGemini}
-                      className="flex items-center space-x-1 space-x-reverse px-2 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-all cursor-pointer"
+                      className="flex items-center gap-1 px-2 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 text-[11px] font-semibold transition-all cursor-pointer"
                       title={t('geminiUndoRaw')}
                     >
                       <Undo2 className="w-3 h-3" />
@@ -763,7 +763,7 @@ export const QuickDictationOverlay: React.FC = () => {
                     <button
                       onClick={() => handleRefineWithGemini()}
                       disabled={!transcriptText.trim() || isRefiningGemini}
-                      className="flex items-center space-x-1 space-x-reverse px-2 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                      className="flex items-center gap-1 px-2 py-1 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-400/30 text-emerald-200 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                       title={t('geminiRefineAction')}
                     >
                       {isRefiningGemini ? (
@@ -779,7 +779,7 @@ export const QuickDictationOverlay: React.FC = () => {
                 <button
                   onClick={handleCopy}
                   disabled={!transcriptText.trim()}
-                  className={`flex items-center space-x-1 space-x-reverse px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
+                  className={`flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold transition-all cursor-pointer ${
                     copied
                       ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
                       : 'bg-white/[0.06] hover:bg-white/[0.14] text-slate-200 disabled:opacity-35 disabled:cursor-not-allowed'
@@ -797,7 +797,7 @@ export const QuickDictationOverlay: React.FC = () => {
                   <button
                     onClick={handlePaste}
                     disabled={!transcriptText.trim()}
-                    className="flex items-center space-x-1 space-x-reverse px-2.5 py-1 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-cyan-500/20 hover:bg-cyan-500/35 border border-cyan-400/30 text-cyan-200 text-[11px] font-semibold transition-all cursor-pointer disabled:opacity-35 disabled:cursor-not-allowed"
                     title="Ctrl+Enter"
                   >
                     <ClipboardPaste className="w-3 h-3" />

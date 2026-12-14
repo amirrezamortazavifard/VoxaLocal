@@ -17,8 +17,8 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({ level, isRecor
   const bars = Array.from({ length: 24 });
 
   return (
-    <div className="flex items-center space-x-3 space-x-reverse bg-navy-950/80 border border-slate-800/80 px-4 py-2 rounded-2xl backdrop-blur-md shadow-inner">
-      <div className="flex items-center space-x-2 space-x-reverse">
+    <div className="flex items-center gap-3 bg-navy-950/80 border border-slate-800/80 px-4 py-2 rounded-2xl backdrop-blur-md shadow-inner">
+      <div className="flex items-center gap-2">
         <div className={`p-1.5 rounded-lg transition-colors ${level.isSpeech ? 'bg-cyan-500/20 text-cyan-300' : 'bg-slate-800/40 text-slate-500'}`}>
           <Volume2 className={`w-3.5 h-3.5 ${level.isSpeech ? 'animate-pulse' : ''}`} />
         </div>
@@ -28,7 +28,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({ level, isRecor
       </div>
 
       {/* Dynamic Waveform Bars */}
-      <div className="flex items-center space-x-1 space-x-reverse h-7 w-48 px-1" dir="ltr">
+      <div className="flex items-center gap-1 h-7 w-48 px-1" dir="ltr">
         {bars.map((_, i) => {
           const centerDist = Math.abs(i - 11.5) / 12.0;
           const factor = 1.0 - centerDist * 0.45;
@@ -55,7 +55,7 @@ export const AudioVisualizer: React.FC<AudioVisualizerProps> = ({ level, isRecor
 
       {/* Speech Status Indicator */}
       <div
-        className={`flex items-center space-x-1.5 space-x-reverse text-[11px] font-sans px-2.5 py-1 rounded-full border transition-all ${
+        className={`flex items-center gap-1.5 text-[11px] font-sans px-2.5 py-1 rounded-full border transition-all ${
           level.isSpeech
             ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40 shadow-sm shadow-cyan-500/20 font-medium'
             : 'bg-slate-800/40 text-slate-500 border-transparent'

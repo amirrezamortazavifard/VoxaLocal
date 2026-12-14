@@ -66,7 +66,7 @@ export const ShortcutsView: React.FC = () => {
     <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto space-y-6 font-sans select-none text-slate-200">
       <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
         <div>
-          <h2 className="text-xl font-bold text-white flex items-center space-x-2.5 space-x-reverse">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
             <Keyboard className="w-5 h-5 text-cyan-400" />
             <span>{t('tabShortcuts')}</span>
           </h2>
@@ -78,7 +78,7 @@ export const ShortcutsView: React.FC = () => {
         </div>
 
         {savedFeedback && (
-          <span className="flex items-center space-x-1.5 space-x-reverse text-xs text-emerald-400 animate-fade-in">
+          <span className="flex items-center gap-1.5 text-xs text-emerald-400 animate-fade-in">
             <Check className="w-4 h-4" />
             <span>{t('saved')}</span>
           </span>
@@ -112,7 +112,7 @@ export const ShortcutsView: React.FC = () => {
         </div>
 
         {/* Shortcut Recorder Button */}
-        <div className="flex items-center space-x-3 space-x-reverse">
+        <div className="flex items-center gap-3">
           <button
             ref={recordBtnRef}
             onClick={() => setIsRecording(true)}
@@ -151,7 +151,7 @@ export const ShortcutsView: React.FC = () => {
 
         {/* Auto-paste */}
         <div className="flex items-center justify-between py-2 border-b border-white/[0.04]">
-          <div className="flex items-center space-x-3 space-x-reverse">
+          <div className="flex items-center gap-3">
             <ClipboardPaste className="w-4 h-4 text-cyan-400" />
             <div>
               <p className="text-xs font-medium text-white">{t('autoPasteLabel')}</p>
@@ -177,7 +177,7 @@ export const ShortcutsView: React.FC = () => {
 
         {/* Result auto-close */}
         <div className="flex items-center justify-between py-2">
-          <div className="flex items-center space-x-3 space-x-reverse">
+          <div className="flex items-center gap-3">
             <Clock className="w-4 h-4 text-amber-400" />
             <div>
               <p className="text-xs font-medium text-white">{t('autoCloseTimeoutLabel')}</p>

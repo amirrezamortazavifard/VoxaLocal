@@ -60,7 +60,7 @@ export const ImportExportView: React.FC = () => {
     <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto space-y-6 font-sans select-none text-slate-200">
       <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
         <div>
-          <h2 className="text-xl font-bold text-white flex items-center space-x-2.5 space-x-reverse">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
             <ArrowUpDown className="w-5 h-5 text-teal-400" />
             <span>{t('tabImportExport')}</span>
           </h2>
@@ -72,7 +72,7 @@ export const ImportExportView: React.FC = () => {
         </div>
 
         {exportedFormat && (
-          <span className="flex items-center space-x-1.5 space-x-reverse text-xs text-emerald-400 animate-fade-in">
+          <span className="flex items-center gap-1.5 text-xs text-emerald-400 animate-fade-in">
             <Check className="w-4 h-4" />
             <span>Exported {exportedFormat}!</span>
           </span>
@@ -81,7 +81,7 @@ export const ImportExportView: React.FC = () => {
 
       {/* Database Overview Card */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-6 shadow-xl flex items-center justify-between">
-        <div className="flex items-center space-x-3.5 space-x-reverse">
+        <div className="flex items-center gap-3.5">
           <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/20 flex items-center justify-center">
             <Database className="w-5 h-5 text-teal-400" />
           </div>
@@ -100,7 +100,7 @@ export const ImportExportView: React.FC = () => {
         {records.length > 0 && (
           <button
             onClick={handleClearHistory}
-            className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/30 text-xs font-medium transition-colors cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5" />
             <span>{t('clearAllHistory')}</span>

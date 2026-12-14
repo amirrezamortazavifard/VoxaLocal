@@ -17,7 +17,7 @@ export const AboutView: React.FC = () => {
   return (
     <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto space-y-6 font-sans select-none text-slate-200">
       {/* Brand Header */}
-      <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-8 shadow-xl flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:space-x-6 md:space-x-reverse text-center md:text-start">
+      <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-8 shadow-xl flex flex-col md:flex-row items-center space-y-4 md:space-y-0 md:gap-6 text-center md:text-start">
         <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-cyan-500 via-indigo-500 to-purple-500 p-[3px] shadow-xl shadow-cyan-500/20 shrink-0">
           <div className="w-full h-full bg-[#141518] rounded-full flex items-center justify-center">
             <svg className="w-10 h-10 text-cyan-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -27,10 +27,10 @@ export const AboutView: React.FC = () => {
         </div>
 
         <div className="space-y-1.5 flex-1">
-          <div className="flex items-center justify-center md:justify-start space-x-2.5 space-x-reverse">
+          <div className="flex items-center justify-center md:justify-start gap-2.5">
             <h2 className="text-2xl font-bold text-white">VoxaLocal</h2>
             <span className="px-2.5 py-0.5 rounded-full bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 text-xs font-mono font-semibold" dir="ltr">
-              v1.0.3 Offline
+              v2.0.0 Offline
             </span>
           </div>
           <p className="text-xs text-slate-400 leading-relaxed">
@@ -43,7 +43,7 @@ export const AboutView: React.FC = () => {
 
       {/* Offline & Privacy Guarantee Card */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-4">
-        <div className="flex items-center space-x-2.5 space-x-reverse text-white text-sm font-bold">
+        <div className="flex items-center gap-2.5 text-white text-sm font-bold">
           <ShieldCheck className="w-5 h-5 text-emerald-400" />
           <span>{language === 'fa' ? 'تضمین حریم خصوصی و عملکرد ۱۰۰٪ آفلاین' : '100% Offline & Privacy Guarantee'}</span>
         </div>
@@ -72,7 +72,7 @@ export const AboutView: React.FC = () => {
 
       {/* Technical Specifications */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-3">
-        <div className="flex items-center space-x-2.5 space-x-reverse text-white text-sm font-bold">
+        <div className="flex items-center gap-2.5 text-white text-sm font-bold">
           <Cpu className="w-5 h-5 text-indigo-400" />
           <span>{language === 'fa' ? 'مشخصات فنی و موتور بازشناسی' : 'Engine & Architectural Stack'}</span>
         </div>
@@ -94,7 +94,7 @@ export const AboutView: React.FC = () => {
       <div className="flex items-center justify-between pt-2">
         <button
           onClick={() => handleOpenLink('https://github.com/amirrezamortazavifard/VoxaLocal')}
-          className="flex items-center space-x-1.5 space-x-reverse text-xs text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 text-xs text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
         >
           <Code2 className="w-4 h-4" />
           <span>GitHub Repository</span>

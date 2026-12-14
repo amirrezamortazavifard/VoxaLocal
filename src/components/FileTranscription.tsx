@@ -377,7 +377,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
       {/* File Upload / Picker Card */}
       <div className="bg-navy-900/60 border border-slate-800/80 rounded-xl p-4 sm:p-5 backdrop-blur-md shadow-xl">
         <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-          <div className="flex items-center space-x-2.5 space-x-reverse">
+          <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
               <FileAudio className="w-4 h-4 text-cyan-400" />
             </div>
@@ -408,7 +408,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
             </span>
 
             {durationSecs > 0 && (
-              <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-lg bg-navy-950/80 border border-slate-800 text-[11px] text-slate-300 font-mono">
+              <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-navy-950/80 border border-slate-800 text-[11px] text-slate-300 font-mono">
                 <Clock className="w-3 h-3 text-cyan-400" />
                 <span>{t('audioDuration')}:</span>
                 <span className="text-cyan-300 font-semibold" dir="ltr">
@@ -451,10 +451,10 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
         {(waveformPeaks.length > 0 || isLoadingWaveform) && (
           <div className="mt-4 p-3.5 rounded-xl bg-navy-950/90 border border-slate-800/90 space-y-2.5 shadow-inner">
             <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center space-x-2 space-x-reverse">
+              <div className="flex items-center gap-2">
                 <span className="text-slate-400 font-medium">{t('waveformProgress')}</span>
                 {isProcessing && (
-                  <span className="inline-flex items-center space-x-1 space-x-reverse px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] animate-pulse">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-cyan-500/15 border border-cyan-500/30 text-cyan-300 text-[10px] animate-pulse">
                     <Radio className="w-3 h-3 text-cyan-400 animate-spin" />
                     <span>{t('transcribingFile')}</span>
                   </span>
@@ -462,7 +462,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
               </div>
 
               {/* Progress & Time Counter */}
-              <div className="flex items-center space-x-2 space-x-reverse font-mono text-xs">
+              <div className="flex items-center gap-2 font-mono text-xs">
                 <span className="text-slate-400" dir="ltr">
                   {formatTime(currentSecs)} / {formatTime(durationSecs)}
                 </span>
@@ -504,12 +504,12 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
 
             {/* Sub-bar legend */}
             <div className="flex items-center justify-between text-[11px] text-slate-500 pt-0.5">
-              <div className="flex items-center space-x-3 space-x-reverse">
-                <span className="flex items-center space-x-1 space-x-reverse">
+              <div className="flex items-center gap-3">
+                <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-cyan-400 shadow-sm shadow-cyan-400/50" />
                   <span className="text-slate-300">پردازش‌شده (آبی)</span>
                 </span>
-                <span className="flex items-center space-x-1 space-x-reverse">
+                <span className="flex items-center gap-1">
                   <span className="w-2 h-2 rounded-full bg-slate-700" />
                   <span>باقی‌مانده (خاکستری)</span>
                 </span>
@@ -526,14 +526,16 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
         )}
 
         {/* Settings Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 pt-3.5 border-t border-slate-800">
-          <div>
-            <label className="text-xs text-slate-400 block mb-1">{t('transcriptionLang')}</label>
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 mt-4 pt-3.5 border-t border-slate-800 items-end">
+          <div className="md:col-span-4">
+            <label className="text-xs text-slate-400 block mb-1.5 whitespace-nowrap">
+              {t('transcriptionLang')}
+            </label>
             <select
               value={languageMode}
               onChange={(e) => setLanguageMode(e.target.value as any)}
               disabled={isProcessing}
-              className="w-full bg-navy-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 disabled:opacity-50"
+              className="w-full h-[38px] bg-navy-950 border border-slate-800 rounded-xl px-3 text-xs text-slate-200 focus:outline-none focus:border-cyan-500/50 disabled:opacity-50"
             >
               <option value="fa">{t('langPersian')}</option>
               <option value="en">{t('langEnglish')}</option>
@@ -541,13 +543,15 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
             </select>
           </div>
 
-          <div>
-            <label className="text-xs text-slate-400 block mb-1">{t('beamWidthLabel')}</label>
+          <div className="md:col-span-4">
+            <label className="text-xs text-slate-400 block mb-1.5 whitespace-nowrap">
+              {t('beamWidthLabel')}
+            </label>
             <select
               value={beamWidth}
               onChange={(e) => setBeamWidth(Number(e.target.value))}
               disabled={isProcessing}
-              className="w-full bg-navy-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-slate-200 font-mono focus:outline-none focus:border-cyan-500/50 disabled:opacity-50"
+              className="w-full h-[38px] bg-navy-950 border border-slate-800 rounded-xl px-3 text-xs text-slate-200 font-sans focus:outline-none focus:border-cyan-500/50 disabled:opacity-50"
             >
               <option value={1}>{t('beamGreedy')}</option>
               <option value={2}>{t('beamFast')}</option>
@@ -555,22 +559,22 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
             </select>
           </div>
 
-          <div className="flex items-end space-x-2 space-x-reverse">
+          <div className="md:col-span-4 flex items-end gap-2">
             {!isProcessing ? (
               <button
                 onClick={handleStartTranscribe}
                 disabled={isProcessing || !filePath}
-                className="w-full flex items-center justify-center space-x-2 space-x-reverse px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 disabled:opacity-40 transition-all"
+                className="w-full h-[38px] flex items-center justify-center gap-2 px-4 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 disabled:opacity-40 transition-all whitespace-nowrap cursor-pointer"
               >
-                <Play className="w-4 h-4 fill-current" />
+                <Play className="w-4 h-4 fill-current shrink-0" />
                 <span>{t('startFileTranscribe')}</span>
               </button>
             ) : (
               <button
                 onClick={handleCancelTranscribe}
-                className="w-full flex items-center justify-center space-x-2 space-x-reverse px-5 py-2.5 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs transition-all shadow-lg shadow-rose-500/10"
+                className="w-full h-[38px] flex items-center justify-center gap-2 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs transition-all shadow-lg shadow-rose-500/10 whitespace-nowrap cursor-pointer"
               >
-                <Square className="w-4 h-4 fill-current" />
+                <Square className="w-4 h-4 fill-current shrink-0" />
                 <span>{t('cancelTranscribe')}</span>
               </button>
             )}
@@ -579,7 +583,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
 
         {/* Error message */}
         {error && (
-          <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center space-x-2 space-x-reverse">
+          <div className="mt-4 p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
             <span>{error}</span>
           </div>
@@ -590,7 +594,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
       {(isProcessing || (liveWords.length > 0 && !result)) && (
         <div className="bg-navy-900/60 border border-slate-800/80 rounded-2xl p-5 backdrop-blur-md space-y-3 shadow-xl animate-fade-in">
           <div className="flex items-center justify-between pb-3 border-b border-slate-800">
-            <div className="flex items-center space-x-2.5 space-x-reverse">
+            <div className="flex items-center gap-2.5">
               <Radio className="w-4 h-4 text-cyan-400 animate-pulse" />
               <h3 className="text-xs font-bold text-slate-100">{t('liveWordsStream')}</h3>
               <span className="text-[11px] font-mono text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-md border border-cyan-500/20">
@@ -598,7 +602,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center space-x-2 space-x-reverse text-xs text-slate-400">
+            <div className="flex items-center gap-2 text-xs text-slate-400">
               <span className="inline-block w-2 h-2 rounded-full bg-cyan-400 animate-ping" />
               <span>{Math.round(progress * 100)}%</span>
             </div>
@@ -630,7 +634,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
       {result && (
         <div className="bg-navy-900/60 border border-slate-800/80 rounded-2xl p-6 backdrop-blur-md space-y-4 shadow-xl animate-fade-in">
           <div className="flex items-center justify-between pb-4 border-b border-slate-800 flex-wrap gap-3">
-            <div className="flex items-center space-x-4 space-x-reverse">
+            <div className="flex items-center gap-4">
               <span className="text-xs text-slate-400">
                 {t('fileDuration')}{' '}
                 <span className="font-mono text-cyan-300 font-semibold" dir="ltr">
@@ -645,11 +649,11 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
               </span>
             </div>
 
-            <div className="flex items-center space-x-2 space-x-reverse flex-wrap gap-2">
+            <div className="flex items-center gap-2 flex-wrap gap-2">
               {/* Persian typography toggle */}
               <button
                 onClick={() => setUsePersianTypography(!usePersianTypography)}
-                className={`flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-lg text-xs transition-colors border ${
+                className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs transition-colors border ${
                   usePersianTypography
                     ? 'bg-cyan-500/15 border-cyan-500/30 text-cyan-300'
                     : 'bg-navy-950 border-slate-800 text-slate-400'
@@ -699,7 +703,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
                 rawTextBeforeAi !== null && !isRefiningGemini ? (
                   <button
                     onClick={handleUndoGemini}
-                    className="flex items-center space-x-1 space-x-reverse px-3 py-1 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors shadow-sm"
+                    className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30 transition-colors shadow-sm"
                   >
                     <Undo2 className="w-3.5 h-3.5" />
                     <span>{t('geminiUndoRaw')}</span>
@@ -708,7 +712,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
                   <button
                     onClick={handleRefineWithGemini}
                     disabled={isRefiningGemini || !result.text.trim()}
-                    className="flex items-center space-x-1 space-x-reverse px-3 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors shadow-sm disabled:opacity-50"
+                    className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 transition-colors shadow-sm disabled:opacity-50"
                   >
                     {isRefiningGemini ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -723,7 +727,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
               {/* Copy */}
               <button
                 onClick={handleCopy}
-                className="flex items-center space-x-1 space-x-reverse px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors shadow-sm"
+                className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors shadow-sm"
               >
                 {copied ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
@@ -736,7 +740,7 @@ export const FileTranscription: React.FC<FileTranscriptionProps> = ({
               {/* Save */}
               <button
                 onClick={handleSave}
-                className="flex items-center space-x-1 space-x-reverse px-3 py-1 rounded-lg text-xs font-medium bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 transition-colors shadow-sm"
+                className="flex items-center gap-1 px-3 py-1 rounded-lg text-xs font-medium bg-cyan-600/20 hover:bg-cyan-600/30 text-cyan-300 border border-cyan-500/30 transition-colors shadow-sm"
               >
                 {saved ? (
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />

@@ -173,7 +173,7 @@ export const VocalModeView: React.FC = () => {
     <div className="flex-1 overflow-y-auto p-8 max-w-4xl mx-auto space-y-6 font-sans select-none text-slate-200">
       <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
         <div>
-          <h2 className="text-xl font-bold text-white flex items-center space-x-2.5 space-x-reverse">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
             <Mic className="w-5 h-5 text-emerald-400" />
             <span>{t('tabVoiceMode')}</span>
           </h2>
@@ -185,7 +185,7 @@ export const VocalModeView: React.FC = () => {
         </div>
 
         {savedFeedback && (
-          <span className="flex items-center space-x-1.5 space-x-reverse text-xs text-emerald-400 animate-fade-in">
+          <span className="flex items-center gap-1.5 text-xs text-emerald-400 animate-fade-in">
             <Check className="w-4 h-4" />
             <span>{t('saved')}</span>
           </span>

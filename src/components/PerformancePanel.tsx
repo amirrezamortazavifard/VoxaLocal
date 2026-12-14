@@ -18,7 +18,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
 
   return (
     <div className="grid grid-cols-2 md:grid-cols-4 gap-3 bg-navy-950/85 border border-slate-800/80 p-3.5 rounded-2xl text-xs backdrop-blur-md shadow-lg">
-      <div className="flex items-center space-x-2.5 space-x-reverse">
+      <div className="flex items-center gap-2.5">
         <Activity className="w-4 h-4 text-cyan-400 shrink-0" />
         <div>
           <span className="text-[10px] text-slate-500 block">{t('engineStatus')}</span>
@@ -32,7 +32,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center space-x-2.5 space-x-reverse">
+      <div className="flex items-center gap-2.5">
         <Cpu className="w-4 h-4 text-cyan-400 shrink-0" />
         <div>
           <span className="text-[10px] text-slate-500 block">{t('cpuThreads')}</span>
@@ -42,7 +42,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center space-x-2.5 space-x-reverse">
+      <div className="flex items-center gap-2.5">
         <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
         <div>
           <span className="text-[10px] text-slate-500 block">{t('beamWidth')}</span>
@@ -52,7 +52,7 @@ export const PerformancePanel: React.FC<PerformancePanelProps> = ({
         </div>
       </div>
 
-      <div className="flex items-center space-x-2.5 space-x-reverse">
+      <div className="flex items-center gap-2.5">
         <div className="w-2 h-2 rounded-full bg-cyan-400 shrink-0 shadow-sm shadow-cyan-400/50"></div>
         <div>
           <span className="text-[10px] text-slate-500 block">{t('eouProb')}</span>

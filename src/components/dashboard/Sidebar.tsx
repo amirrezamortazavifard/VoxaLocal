@@ -103,7 +103,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
           </div>
         ) : (
           <div className="p-3.5 flex items-center justify-between border-b border-white/[0.06] shrink-0">
-            <div className="flex items-center space-x-2.5 space-x-reverse min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-full bg-gradient-to-tr from-cyan-500 via-indigo-500 to-purple-500 p-[2px] shadow-lg shadow-cyan-500/20 shrink-0">
                 <div className="w-full h-full bg-[#141518] rounded-full flex items-center justify-center">
                   <svg
@@ -286,7 +286,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
             {/* 1. Accueil / Home */}
             <button
               onClick={() => setActiveTab('home')}
-              className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-2 rounded-xl transition-all cursor-pointer ${
+              className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer ${
                 activeTab === 'home'
                   ? 'bg-white/[0.08] text-white font-semibold shadow-sm'
                   : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
@@ -302,7 +302,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
                 onClick={() => setCustomOpen(!customOpen)}
                 className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-slate-200 uppercase tracking-wider"
               >
-                <div className="flex items-center space-x-2 space-x-reverse">
+                <div className="flex items-center gap-2">
                   <Sliders className="w-3.5 h-3.5 text-slate-400" />
                   <span>{t('groupCustomize')}</span>
                 </div>
@@ -313,7 +313,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
                 <div className="mt-1 space-y-0.5 ps-3">
                   <button
                     onClick={() => setActiveTab('dictionary')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'dictionary'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -325,7 +325,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('rules')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'rules'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -337,7 +337,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('llm')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'llm'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -349,7 +349,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('voice_mode')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'voice_mode'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -368,7 +368,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
                 onClick={() => setSettingsOpen(!settingsOpen)}
                 className="w-full flex items-center justify-between px-3 py-1.5 text-[11px] font-semibold text-slate-400 hover:text-slate-200 uppercase tracking-wider"
               >
-                <div className="flex items-center space-x-2 space-x-reverse">
+                <div className="flex items-center gap-2">
                   <Sliders className="w-3.5 h-3.5 text-slate-400" />
                   <span>{t('groupSettings')}</span>
                 </div>
@@ -379,7 +379,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
                 <div className="mt-1 space-y-0.5 ps-3">
                   <button
                     onClick={() => setActiveTab('shortcuts')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'shortcuts'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -391,7 +391,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('system')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'system'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -403,7 +403,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('import_export')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'import_export'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -415,7 +415,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('file_transcribe')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'file_transcribe'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -427,7 +427,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
                   <button
                     onClick={() => setActiveTab('full_history')}
-                    className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                    className={`w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg transition-colors cursor-pointer ${
                       activeTab === 'full_history'
                         ? 'bg-white/[0.08] text-white font-medium'
                         : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.03]'
@@ -444,7 +444,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
             <div className="pt-2">
               <button
                 onClick={() => setActiveTab('about')}
-                className={`w-full flex items-center space-x-2.5 space-x-reverse px-3 py-2 rounded-xl transition-all cursor-pointer ${
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl transition-all cursor-pointer ${
                   activeTab === 'about'
                     ? 'bg-white/[0.08] text-white font-semibold'
                     : 'text-slate-400 hover:text-slate-200 hover:bg-white/[0.04]'
@@ -474,7 +474,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
         <div className="p-3 border-t border-white/[0.06] space-y-1 text-xs">
           <button
             onClick={handleOpenGitHub}
-            className="w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <FileText className="w-3.5 h-3.5" />
             <span>{t('releaseNotes')}</span>
@@ -482,7 +482,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
 
           <button
             onClick={handleOpenIssues}
-            className="w-full flex items-center space-x-2.5 space-x-reverse px-3 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] transition-colors cursor-pointer"
+            className="w-full flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-white/[0.04] transition-colors cursor-pointer"
           >
             <Bug className="w-3.5 h-3.5" />
             <span>{t('reportBug')}</span>
@@ -492,16 +492,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => 
             onClick={() => setActiveTab('system')}
             className="w-full flex items-center justify-between px-3 py-1.5 rounded-lg text-slate-500 hover:bg-white/[0.04] hover:text-slate-200 text-[11px] transition-colors cursor-pointer"
           >
-            <div className="flex items-center space-x-2 space-x-reverse">
+            <div className="flex items-center gap-2">
               <RefreshCw className="w-3 h-3 text-emerald-400" />
               <span className="text-slate-400">{t('checkUpdates')}</span>
             </div>
-            <span className="font-mono text-[10px] text-slate-500">v1.0.3</span>
+            <span className="font-mono text-[10px] text-slate-500">v2.0.0</span>
           </button>
 
           {/* Language Switcher Pill */}
           <div className="pt-2 flex items-center justify-between px-2">
-            <div className="flex items-center space-x-1.5 space-x-reverse text-[11px] text-slate-400">
+            <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
               <Globe className="w-3.5 h-3.5 text-cyan-400" />
               <span>{language === 'fa' ? 'فارسی' : 'English'}</span>
             </div>

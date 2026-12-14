@@ -198,7 +198,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
     <div className="flex-1 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 w-full max-w-full space-y-3.5 font-sans select-none min-w-0">
       {/* Top Header Metrics Row */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
-        <div className="flex items-center space-x-2 space-x-reverse min-w-0">
+        <div className="flex items-center gap-2 min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
               execMode === 'online'
@@ -247,13 +247,13 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
           </div>
 
           {/* Speed Badge */}
-          <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-full bg-[#1b232c] border border-cyan-500/20 text-cyan-300 shadow-sm font-medium text-[11px]">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1b232c] border border-cyan-500/20 text-cyan-300 shadow-sm font-medium text-[11px]">
             <TrendingUp className="w-3 h-3 text-emerald-400" />
             <span dir="ltr">191.4 {language === 'fa' ? 'کلمه/دقیقه' : 'wpm'}</span>
           </div>
 
           {/* Word Count Badge */}
-          <div className="flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-full bg-[#24211a] border border-amber-500/20 text-amber-300 shadow-sm font-medium text-[11px]">
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#24211a] border border-amber-500/20 text-amber-300 shadow-sm font-medium text-[11px]">
             <FileText className="w-3 h-3 text-amber-400" />
             <span dir="ltr">
               {formatWordCount(totalWords > 0 ? totalWords : 45900)} {language === 'fa' ? 'کلمه' : 'words'}
@@ -286,9 +286,9 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
 
       {/* Hero Title & Description */}
       <div className="space-y-0.5">
-        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center space-x-2 space-x-reverse">
+        <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-cyan-400" />
-          <span>{language === 'fa' ? 'خوش آمدید !' : 'Welcome to VoxaLocal !'}</span>
+          <span>{language === 'fa' ? 'خوش آمدید!' : 'Welcome to VoxaLocal!'}</span>
         </h2>
         <p className="text-xs text-slate-400">
           {t('murmureHeroSubtitle')}
@@ -302,7 +302,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
 
         <div className="flex flex-col gap-3">
           <div className="space-y-1 w-full min-w-0">
-            <div className="flex items-center space-x-2 space-x-reverse">
+            <div className="flex items-center gap-2">
               <span className="flex h-2.5 w-2.5 relative shrink-0">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-cyan-500"></span>
@@ -322,7 +322,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
               <button
                 onClick={handleToggleAudioSource}
                 disabled={isModalActive}
-                className={`flex items-center space-x-1.5 space-x-reverse px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   isSystemAudio
                     ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 shadow-sm shadow-emerald-500/15'
                     : 'bg-white/[0.05] hover:bg-white/[0.09] border-white/10 text-slate-200'
@@ -353,7 +353,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
             <button
               onClick={handleTestModal}
               disabled={isModalActive}
-              className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs shadow-md shadow-cyan-500/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               title="Start voice dictation"
             >
               <Radio className="w-3.5 h-3.5" />
@@ -373,7 +373,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
             {!isAndroid && (
               <button
                 onClick={onOpenShortcutsTab}
-                className="flex items-center space-x-1.5 space-x-reverse px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 border border-white/10 text-xs transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] text-slate-200 border border-white/10 text-xs transition-colors cursor-pointer"
                 title="Change global hotkey"
               >
                 <Keyboard className="w-3.5 h-3.5 text-cyan-400" />
@@ -386,9 +386,9 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
         {/* Global Shortcut Visual Keyboard Pills (Desktop only) */}
         {!isAndroid && (
         <div className="pt-2 flex flex-wrap items-center justify-between border-t border-white/[0.06] text-xs gap-2">
-          <div className="flex items-center space-x-2 space-x-reverse text-slate-400">
+          <div className="flex items-center gap-2 text-slate-400">
             <span className="text-[11px]">{language === 'fa' ? 'کلید میانبر فعال سیستم:' : 'Active System Shortcut:'}</span>
-            <div className="flex items-center space-x-1 space-x-reverse" dir="ltr">
+            <div className="flex items-center gap-1" dir="ltr">
               {quickDictationSettings.shortcut.split('+').map((keyPart, idx) => (
                 <React.Fragment key={idx}>
                   {idx > 0 && <span className="text-slate-500 text-xs">+</span>}
@@ -461,7 +461,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
       {/* ================= MICROPHONE HEALTH & LEVEL CHECK ================= */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-5 shadow-xl flex flex-col items-center justify-center space-y-3 relative overflow-hidden">
         <div className="flex items-center justify-between w-full px-2">
-          <div className="flex items-center space-x-2 space-x-reverse">
+          <div className="flex items-center gap-2">
             <Mic className="w-4 h-4 text-cyan-400" />
             <h3 className="text-xs font-bold text-slate-200">
               {t('micHealthCheck')}
@@ -470,7 +470,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
 
           <button
             onClick={() => setIsMicTesting(!isMicTesting)}
-            className={`flex items-center space-x-1.5 space-x-reverse px-2.5 py-1 rounded-lg border text-xs transition-colors cursor-pointer ${
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-xs transition-colors cursor-pointer ${
               isMicTesting
                 ? 'bg-cyan-500/20 border-cyan-400/40 text-cyan-300'
                 : 'bg-white/[0.04] border-white/10 text-slate-400 hover:text-slate-200'
@@ -492,7 +492,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
       {/* ================= RECENT ACTIVITY SECTION ================= */}
       <div className="space-y-3 pt-2">
         <div className="flex items-center justify-between">
-          <div className="flex items-center space-x-2 space-x-reverse">
+          <div className="flex items-center gap-2">
             <h3 className="text-sm font-bold text-white tracking-wide">
               {t('recentActivityTitle')}
             </h3>
@@ -504,7 +504,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
           {recentRecords.length > 0 && (
             <button
               onClick={handleClearAll}
-              className="text-xs text-slate-500 hover:text-rose-400 flex items-center space-x-1 space-x-reverse transition-colors cursor-pointer"
+              className="text-xs text-slate-500 hover:text-rose-400 flex items-center gap-1 transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
               <span>{t('clearAllHistory')}</span>
@@ -525,7 +525,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
                 className="bg-[#18191d] border border-white/[0.06] hover:border-white/15 rounded-xl p-3.5 transition-all flex items-center justify-between gap-4 group"
               >
                 <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center space-x-2 space-x-reverse text-xs">
+                  <div className="flex items-center gap-2 text-xs">
                     <span className="text-slate-300 font-semibold truncate max-w-xs">{item.title}</span>
                     <span className="text-slate-500 text-[10px]">•</span>
                     <span className="text-slate-500 text-[10px]">{item.createdAt}</span>
@@ -537,7 +537,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center space-x-2 space-x-reverse shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     onClick={() => handleCopy(item.id, item.text)}
                     className="p-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-slate-400 hover:text-cyan-300 transition-colors border border-white/5 cursor-pointer"
@@ -567,7 +567,7 @@ export const MurmureHome: React.FC<MurmureHomeProps> = ({
         <div className="pt-2 flex justify-center">
           <button
             onClick={onOpenHistoryTab}
-            className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center space-x-1.5 space-x-reverse px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/15 border border-cyan-500/20 cursor-pointer"
+            className="text-xs text-cyan-400 hover:text-cyan-300 transition-colors flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-500/10 hover:bg-cyan-500/15 border border-cyan-500/20 cursor-pointer"
           >
             <span>{t('viewAllHistory')}</span>
             <ExternalLink className="w-3.5 h-3.5" />

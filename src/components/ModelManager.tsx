@@ -263,7 +263,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
     <div className="w-full space-y-4">
       {/* Compact Header */}
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center space-x-2.5 space-x-reverse min-w-0">
+        <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center shrink-0">
             <Cpu className="w-4 h-4 text-cyan-400" />
           </div>
@@ -297,7 +297,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
           <span className="text-[11px] text-slate-400 block whitespace-nowrap">
             {language === 'fa' ? 'وضعیت' : 'Status'}
           </span>
-          <div className="flex items-center space-x-1.5 space-x-reverse whitespace-nowrap">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
             {modelInfo?.isInstalled ? (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
@@ -320,7 +320,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
           <span className="text-[11px] text-slate-400 block whitespace-nowrap">
             {language === 'fa' ? 'حافظه RAM' : 'RAM State'}
           </span>
-          <div className="flex items-center space-x-1.5 space-x-reverse whitespace-nowrap">
+          <div className="flex items-center gap-1.5 whitespace-nowrap">
             <span
               className={`w-2 h-2 rounded-full shrink-0 ${
                 modelInfo?.isLoaded ? 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]' : 'bg-slate-600'
@@ -370,7 +370,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
           <button
             onClick={handleLoad}
             disabled={!modelInfo?.isInstalled || isLoading}
-            className="flex items-center space-x-1.5 space-x-reverse px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 disabled:opacity-40 transition-all cursor-pointer"
+            className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 disabled:opacity-40 transition-all cursor-pointer"
           >
             <Zap className="w-3.5 h-3.5" />
             <span>
@@ -396,13 +396,13 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
 
       {/* Alerts */}
       {actionError && (
-        <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center space-x-2 space-x-reverse">
+        <div className="p-2.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-2">
           <AlertTriangle className="w-4 h-4 shrink-0" />
           <span className="break-all">{actionError}</span>
         </div>
       )}
       {successMessage && (
-        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center space-x-2 space-x-reverse">
+        <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 shrink-0" />
           <span>{successMessage}</span>
         </div>
@@ -411,7 +411,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
       {/* ================= BINARY MODEL METADATA INSPECTOR ================= */}
       <div className="bg-navy-950/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center space-x-2 space-x-reverse text-xs font-bold text-slate-200">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Layers className="w-4 h-4 text-cyan-400 shrink-0" />
             <span>
               {language === 'fa'
@@ -422,7 +422,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
           {meta && (
             <button
               onClick={() => setShowRawMeta(!showRawMeta)}
-              className="flex items-center space-x-1 space-x-reverse text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer"
+              className="flex items-center gap-1 text-[11px] text-cyan-400 hover:text-cyan-300 cursor-pointer"
             >
               <span>{language === 'fa' ? 'پارامترهای داخلی' : 'Raw Hyperparams'}</span>
               {showRawMeta ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
@@ -525,7 +525,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
       {/* ================= INSTALLED MODELS SWITCHER ================= */}
       {installedModels.length > 0 && (
         <div className="bg-navy-950/60 border border-slate-800/80 rounded-xl p-4 space-y-2.5">
-          <div className="flex items-center space-x-2 space-x-reverse text-xs font-bold text-slate-200">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <HardDrive className="w-4 h-4 text-emerald-400" />
             <span>
               {language === 'fa' ? 'مدل‌های نصب‌شده روی سیستم' : 'Installed Local Models'}
@@ -542,7 +542,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
                     : 'bg-white/[0.02] border-white/[0.06]'
                 }`}
               >
-                <div className="flex items-center space-x-2 space-x-reverse min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <span className="font-mono font-semibold text-white" dir="ltr">
                     {item.filename}
                   </span>
@@ -561,7 +561,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
                   </div>
                 </div>
 
-                <div className="flex items-center space-x-2 space-x-reverse shrink-0">
+                <div className="flex items-center gap-2 shrink-0">
                   {item.isActive ? (
                     <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-[11px] font-bold">
                       {language === 'fa' ? 'فعال' : 'Active'}
@@ -594,7 +594,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
       {/* ================= GITHUB MODELS MARKETPLACE & PRO DOWNLOADER ================= */}
       <div className="bg-navy-950/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center space-x-2 space-x-reverse text-xs font-bold text-slate-200">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-200">
             <Globe className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>
               {language === 'fa'
@@ -605,7 +605,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
           <button
             onClick={loadRemoteList}
             disabled={isFetchingRemote}
-            className="flex items-center space-x-1 space-x-reverse px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-[11px] text-slate-300 cursor-pointer disabled:opacity-50"
+            className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 text-[11px] text-slate-300 cursor-pointer disabled:opacity-50"
           >
             <RefreshCw className={`w-3 h-3 text-cyan-400 ${isFetchingRemote ? 'animate-spin' : ''}`} />
             <span>{language === 'fa' ? 'بروزرسانی لیست' : 'Refresh'}</span>
@@ -619,7 +619,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
               <span className="font-mono text-cyan-300 font-semibold" dir="ltr">
                 {downloadProgress.filename} ({downloadProgress.status})
               </span>
-              <div className="flex items-center space-x-2 space-x-reverse font-mono text-[11px] text-slate-300" dir="ltr">
+              <div className="flex items-center gap-2 font-mono text-[11px] text-slate-300" dir="ltr">
                 <span>
                   {(downloadProgress.downloadedBytes / (1024 * 1024)).toFixed(1)} /{' '}
                   {(downloadProgress.totalBytes / (1024 * 1024)).toFixed(1)} MB
@@ -687,7 +687,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
                     <button
                       onClick={() => handleDownloadRemote(rm)}
                       disabled={!!downloadingFile}
-                      className="flex items-center space-x-1 space-x-reverse px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-40"
+                      className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-indigo-300 text-[11px] font-semibold shrink-0 cursor-pointer disabled:opacity-40"
                     >
                       <Download className="w-3 h-3" />
                       <span>
@@ -714,7 +714,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
           onClick={() => setShowManualImport(!showManualImport)}
           className="flex items-center justify-between w-full text-xs text-slate-400 hover:text-slate-200 cursor-pointer"
         >
-          <span className="flex items-center space-x-1.5 space-x-reverse">
+          <span className="flex items-center gap-1.5">
             <FolderDown className="w-3.5 h-3.5 text-cyan-400" />
             <span>{language === 'fa' ? 'نصب دستی از فایل محلی' : 'Manual Local Model Import'}</span>
           </span>
@@ -724,7 +724,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
         {showManualImport && (
           <div className="mt-3 space-y-2.5">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="flex space-x-2 space-x-reverse">
+              <div className="flex gap-2">
                 <input
                   type="text"
                   readOnly
@@ -740,7 +740,7 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
                   {language === 'fa' ? 'انتخاب' : 'Browse'}
                 </button>
               </div>
-              <div className="flex space-x-2 space-x-reverse">
+              <div className="flex gap-2">
                 <input
                   type="text"
                   readOnly

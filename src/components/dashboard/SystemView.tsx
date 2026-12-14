@@ -154,7 +154,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
     <div className="flex-1 overflow-y-auto overflow-x-hidden p-4 sm:p-5 w-full max-w-full space-y-4 font-sans select-none text-slate-200 min-w-0">
       <div className="flex items-center justify-between pb-2 border-b border-white/[0.06]">
         <div>
-          <h2 className="text-xl font-bold text-white flex items-center space-x-2.5 space-x-reverse">
+          <h2 className="text-xl font-bold text-white flex items-center gap-2.5">
             <Cpu className="w-5 h-5 text-rose-400" />
             <span>{t('tabSystem')}</span>
           </h2>
@@ -166,7 +166,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
         </div>
 
         {savedFeedback && (
-          <span className="flex items-center space-x-1.5 space-x-reverse text-xs text-emerald-400 animate-fade-in">
+          <span className="flex items-center gap-1.5 text-xs text-emerald-400 animate-fade-in">
             <CheckCircle2 className="w-4 h-4" />
             <span>{t('saved')}</span>
           </span>
@@ -175,7 +175,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
 
       {/* Audio Hardware Input Device */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-4">
-        <div className="flex items-center space-x-2.5 space-x-reverse text-white text-sm font-semibold">
+        <div className="flex items-center gap-2.5 text-white text-sm font-semibold">
           <Mic className="w-4 h-4 text-cyan-400" />
           <span>{language === 'fa' ? 'دستگاه ورودی صوتی (میکروفون)' : 'Audio Input Device'}</span>
         </div>
@@ -208,7 +208,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
 
       {/* CPU Threads & Beam Search Configuration */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-2xl p-6 shadow-xl space-y-4">
-        <div className="flex items-center space-x-2.5 space-x-reverse text-white text-sm font-semibold">
+        <div className="flex items-center gap-2.5 text-white text-sm font-semibold">
           <Sliders className="w-4 h-4 text-indigo-400" />
           <span>{language === 'fa' ? 'پارامترهای استنتاج عصبی' : 'Neural Inference Parameters'}</span>
         </div>
@@ -263,7 +263,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
 
       {/* Windows Startup & Silent GitHub Auto-Updater */}
       <div className="bg-[#18191d] border border-white/[0.08] rounded-xl p-4 sm:p-5 shadow-xl space-y-4">
-        <div className="flex items-center space-x-2.5 space-x-reverse text-white text-sm font-semibold">
+        <div className="flex items-center gap-2.5 text-white text-sm font-semibold">
           <Power className="w-4 h-4 text-emerald-400" />
           <span>{language === 'fa' ? 'اجرای خودکار در استارتاپ و به‌روزرسانی' : 'Windows Startup & Auto-Update'}</span>
         </div>
@@ -336,7 +336,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
             <button
               onClick={handleManualUpdateCheck}
               disabled={isCheckingUpdate}
-              className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
+              className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-slate-200 transition-colors cursor-pointer disabled:opacity-50"
             >
               <RefreshCw className={`w-3.5 h-3.5 text-cyan-400 ${isCheckingUpdate ? 'animate-spin' : ''}`} />
               <span>
@@ -353,7 +353,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
             {downloadedVersion && (
               <button
                 onClick={handleInstallAndRestart}
-                className="flex items-center space-x-1.5 space-x-reverse px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>
@@ -372,7 +372,7 @@ export const SystemView: React.FC<SystemViewProps> = ({
 
         {updateStatusMsg && (
           <div
-            className={`p-2.5 rounded-xl text-xs flex items-center space-x-2 space-x-reverse border ${
+            className={`p-2.5 rounded-xl text-xs flex items-center gap-2 border ${
               updateStatusMsg.type === 'success'
                 ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
                 : updateStatusMsg.type === 'error'

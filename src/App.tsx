@@ -127,7 +127,7 @@ const MainApp: React.FC = () => {
         <main className="flex-1 flex flex-col h-full bg-[#111215] overflow-hidden relative min-w-0">
         {pendingUpdate && !updateBannerDismissed && (
           <div className="mx-3 mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-200 text-xs flex flex-wrap items-center justify-between gap-2 shadow-lg shrink-0">
-            <div className="flex items-center space-x-2 space-x-reverse min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <Download className="w-4 h-4 text-emerald-400 shrink-0" />
               <span>
                 {isAndroid
@@ -139,7 +139,7 @@ const MainApp: React.FC = () => {
                     : `VoxaLocal v${pendingUpdate.version} has been downloaded silently. Install and restart now?`}
               </span>
             </div>
-            <div className="flex items-center space-x-2 space-x-reverse shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <button
                 onClick={handleInstallAndRestart}
                 className="px-3 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-[11px] transition-colors cursor-pointer"
@@ -164,7 +164,7 @@ const MainApp: React.FC = () => {
 
         {errorMessage && (
           <div className="m-4 p-3.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center justify-between shadow-lg">
-            <div className="flex items-center space-x-2 space-x-reverse">
+            <div className="flex items-center gap-2">
               <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
               <span>{errorMessage}</span>
             </div>

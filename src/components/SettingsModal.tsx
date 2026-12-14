@@ -134,7 +134,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     <div className="max-w-3xl mx-auto space-y-6 pb-12">
       {/* Title */}
       <div className="bg-navy-900/60 border border-slate-800/80 rounded-2xl p-6 backdrop-blur-md shadow-xl">
-        <div className="flex items-center space-x-3 space-x-reverse mb-6">
+        <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center">
             <Settings className="w-5 h-5 text-cyan-400" />
           </div>
@@ -146,11 +146,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Section 0: UI Language Selection */}
         <div className="space-y-3 pt-4 border-t border-slate-800">
-          <div className="flex items-center space-x-2 space-x-reverse text-sm font-semibold text-slate-200">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
             <Globe className="w-4 h-4 text-cyan-400" />
             <span>{t('uiLanguage')}</span>
           </div>
-          <div className="flex items-center space-x-3 space-x-reverse">
+          <div className="flex items-center gap-3">
             <button
               onClick={() => setLanguage('fa')}
               className={`px-4 py-2 rounded-xl text-xs font-medium border transition-all ${
@@ -177,7 +177,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         {/* Section 1: Global Quick Dictation (Push-to-Talk) */}
         <div className="space-y-4 pt-6 border-t border-slate-800 mt-6">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-2 space-x-reverse text-sm font-semibold text-slate-200">
+            <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
               <Keyboard className="w-4 h-4 text-cyan-400" />
               <span>{t('quickDictationSectionTitle')}</span>
             </div>
@@ -206,7 +206,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <label className="text-xs text-slate-400 block mb-1.5">
                   {t('currentShortcutLabel')}
                 </label>
-                <div className="flex items-center space-x-2 space-x-reverse">
+                <div className="flex items-center gap-2">
                   <button
                     ref={recorderRef}
                     onClick={() => setIsRecordingShortcut(true)}
@@ -247,7 +247,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   <label
-                    className={`flex items-center space-x-2 space-x-reverse p-3 rounded-xl border cursor-pointer transition-all ${
+                    className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-all ${
                       qdSettings.mode === 'pushToTalk'
                         ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300 font-medium'
                         : 'bg-navy-900/50 border-slate-800 text-slate-300 hover:border-slate-700'
@@ -267,7 +267,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   </label>
 
                   <label
-                    className={`flex items-center space-x-2 space-x-reverse p-3 rounded-xl border cursor-pointer transition-all ${
+                    className={`flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition-all ${
                       qdSettings.mode === 'toggle'
                         ? 'bg-cyan-500/15 border-cyan-500/40 text-cyan-300 font-medium'
                         : 'bg-navy-900/50 border-slate-800 text-slate-300 hover:border-slate-700'
@@ -289,7 +289,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Auto-paste toggle */}
-              <div className="flex items-start space-x-2 space-x-reverse pt-2">
+              <div className="flex items-start gap-2 pt-2">
                 <input
                   type="checkbox"
                   id="autoPaste"
@@ -310,7 +310,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               </div>
 
               {/* Waveform toggle */}
-              <div className="flex items-center space-x-2 space-x-reverse">
+              <div className="flex items-center gap-2">
                 <input
                   type="checkbox"
                   id="showWaveform"
@@ -357,7 +357,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Section 2: Microphone */}
         <div className="space-y-4 pt-6 border-t border-slate-800 mt-6">
-          <div className="flex items-center space-x-2 space-x-reverse text-sm font-semibold text-slate-200">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
             <Mic className="w-4 h-4 text-cyan-400" />
             <span>{t('micSectionTitle')}</span>
           </div>
@@ -393,7 +393,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
         {/* Section 3: Recognition Engine & Threads */}
         <div className="space-y-4 pt-6 border-t border-slate-800 mt-6">
-          <div className="flex items-center space-x-2 space-x-reverse text-sm font-semibold text-slate-200">
+          <div className="flex items-center gap-2 text-sm font-semibold text-slate-200">
             <Cpu className="w-4 h-4 text-cyan-400" />
             <span>{t('asrSectionTitle')}</span>
           </div>
@@ -451,14 +451,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="mt-6 pt-4 border-t border-slate-800 flex items-center justify-between">
           <button
             onClick={handleSave}
-            className="flex items-center space-x-2 space-x-reverse px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
+            className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-600 to-cyan-500 hover:from-cyan-500 hover:to-cyan-400 text-slate-950 font-bold text-xs shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
           >
             <Sliders className="w-4 h-4" />
             <span>{t('saveSettingsBtn')}</span>
           </button>
 
           {savedMessage && (
-            <span className="text-xs text-emerald-400 flex items-center space-x-1 space-x-reverse font-semibold">
+            <span className="text-xs text-emerald-400 flex items-center gap-1 font-semibold">
               <CheckCircle2 className="w-4 h-4" />
               <span>{t('settingsSaved')}</span>
             </span>
@@ -468,7 +468,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
       {/* Privacy and Offline Guarantee Card */}
       <div className="bg-navy-900/40 border border-slate-800/80 rounded-2xl p-6 backdrop-blur-md space-y-3 shadow-xl">
-        <div className="flex items-center space-x-2 space-x-reverse text-emerald-400 font-bold text-sm">
+        <div className="flex items-center gap-2 text-emerald-400 font-bold text-sm">
           <ShieldCheck className="w-5 h-5 shrink-0" />
           <span>{t('privacyGuaranteeTitle')}</span>
         </div>
