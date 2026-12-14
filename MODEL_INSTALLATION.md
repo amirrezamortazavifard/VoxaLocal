@@ -28,9 +28,9 @@ In the VoxLocal UI, go to **مدیریت مدل‌ها (Model Manager)** and cli
 
 The application will read the bundled models from `vendor/tinyasr/models/`, decompress them if gzipped, validate their internal headers, and copy them to the local application data directory.
 
-### Option B: Remote Model Hub (GitHub & Hugging Face)
+### Option B: Remote Model Hub (GitHub Repository)
 1. Open the **Model Manager (مدیریت مدل‌ها)** tab.
-2. Refresh the **Language Model Hub** to discover both GitHub models and **Shenava Rizeh v1.6** (`shenava-rizeh-v1.6.tzf`) from Hugging Face.
+2. Refresh the **Language Model Hub** to discover all models in the project's `models/` GitHub directory, including **Shenava Rizeh v1.6** (`shenava-rizeh-v1.6.tzf`).
 3. Click **Download** to stream, verify (`TZF1`-`TZF5` + `tinyasr::Models::load`), and install the model under its own filename without overwriting `en-fa.tzf`.
 4. Click **Activate** (when no recognition session is running) to switch models; your active choice persists across restarts.
 

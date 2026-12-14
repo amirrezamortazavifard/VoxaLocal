@@ -598,8 +598,8 @@ export const ModelManager: React.FC<ModelManagerProps> = ({
             <Globe className="w-4 h-4 text-indigo-400 shrink-0" />
             <span>
               {language === 'fa'
-                ? 'مرکز مدل‌های گفتار (GitHub و Hugging Face)'
-                : 'Language Model Hub (GitHub & Hugging Face)'}
+                ? 'دانلود مدل‌های زبان (از مخزن گیت‌هاب پروژه)'
+                : 'Language Model Hub (GitHub Repository)'}
             </span>
           </div>
           <button

@@ -13,28 +13,8 @@ use crate::system::updater::build_https_agent;
 
 const GITHUB_MODELS_API: &str =
     "https://api.github.com/repos/amirrezamortazavifard/VoxaLocal/contents/models";
-const HF_SHENAVA_TREE_API: &str =
-    "https://huggingface.co/api/models/Reza2kn/Shenava-Rizeh-v1.6/tree/main";
-const HF_SHENAVA_MODEL_URL: &str =
-    "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6/resolve/main/shenava-rizeh-v1.6.tzf";
-const HF_SHENAVA_VAD_URL: &str =
-    "https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6/resolve/main/silero_vad.onnx";
-const SHENAVA_FILENAME: &str = "shenava-rizeh-v1.6.tzf";
-
-#[derive(Deserialize)]
-struct HfTreeItem {
-    path: String,
-    #[serde(default)]
-    size: u64,
-    #[serde(default)]
-    lfs: Option<HfLfsInfo>,
-}
-
-#[derive(Deserialize)]
-struct HfLfsInfo {
-    #[serde(default)]
-    size: u64,
-}
+const GITHUB_VAD_RAW_URL: &str =
+    "https://raw.githubusercontent.com/amirrezamortazavifard/VoxaLocal/main/models/silero_vad.onnx.gz";
 
 #[derive(Deserialize)]
 struct GitHubContentItem {
@@ -178,60 +158,6 @@ pub fn delete_installed_model(
     model_manager.delete_installed_model(&filename)
 }
 
-fn discover_shenava_remote_info(
-    agent: &ureq::Agent,
-    installed: &[InstalledModelEntry],
-    active_name: &str,
-) -> Result<RemoteModelInfo, String> {
-    let mut size_bytes: u64 = 0;
-
-    if let Ok(resp) = agent
-        .get(HF_SHENAVA_TREE_API)
-        .set("User-Agent", "VoxaLocal-ModelHub")
-        .set("Accept", "application/json")
-        .call()
-    {
-        if let Ok(items) = resp.into_json::<Vec<HfTreeItem>>() {
-            if let Some(entry) = items.into_iter().find(|i| i.path == SHENAVA_FILENAME) {
-                size_bytes = entry
-                    .lfs
-                    .as_ref()
-                    .map(|l| l.size)
-                    .filter(|&s| s > 0)
-                    .unwrap_or(entry.size);
-            }
-        }
-    }
-
-    if size_bytes == 0 {
-        let head_resp = agent
-            .head(HF_SHENAVA_MODEL_URL)
-            .set("User-Agent", "VoxaLocal-ModelHub")
-            .call()
-            .map_err(|e| format!("Failed to query Shenava Rizeh v1.6 on Hugging Face: {e}"))?;
-        size_bytes = head_resp
-            .header("Content-Length")
-            .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(0);
-    }
-
-    let (name_fa, name_en, langs) = describe_model(SHENAVA_FILENAME);
-    let is_installed = installed.iter().any(|m| m.filename == SHENAVA_FILENAME);
-    let is_active = SHENAVA_FILENAME == active_name;
-
-    Ok(RemoteModelInfo {
-        filename: SHENAVA_FILENAME.to_string(),
-        target_filename: SHENAVA_FILENAME.to_string(),
-        display_name_fa: name_fa.to_string(),
-        display_name_en: name_en.to_string(),
-        languages: langs.into_iter().map(|s| s.to_string()).collect(),
-        size_bytes,
-        download_url: HF_SHENAVA_MODEL_URL.to_string(),
-        is_installed,
-        is_active,
-    })
-}
-
 #[tauri::command]
 pub async fn fetch_remote_models(
     model_manager: State<'_, Arc<ModelManager>>,
@@ -241,71 +167,48 @@ pub async fn fetch_remote_models(
 
     tauri::async_runtime::spawn_blocking(move || {
         let agent = build_https_agent(8, 15)?;
-        let mut models = Vec::new();
-        let mut errors = Vec::new();
-
-        match agent
+        let resp = agent
             .get(GITHUB_MODELS_API)
             .set("User-Agent", "VoxaLocal-ModelHub")
             .set("Accept", "application/vnd.github+json")
             .call()
-        {
-            Ok(resp) => match resp.into_json::<Vec<GitHubContentItem>>() {
-                Ok(items) => {
-                    for item in items {
-                        if item.item_type != "file" {
-                            continue;
-                        }
-                        if !(item.name.ends_with(".tzf.gz") || item.name.ends_with(".tzf")) {
-                            continue;
-                        }
-                        let Some(url) = item.download_url else {
-                            continue;
-                        };
-                        let target_filename = item
-                            .name
-                            .strip_suffix(".gz")
-                            .unwrap_or(&item.name)
-                            .to_string();
-                        let (name_fa, name_en, langs) = describe_model(&target_filename);
-                        let is_installed = installed.iter().any(|m| m.filename == target_filename);
-                        let is_active = target_filename == active_name;
+            .map_err(|e| format!("Failed to fetch GitHub models list: {e}"))?;
 
-                        models.push(RemoteModelInfo {
-                            filename: item.name,
-                            target_filename,
-                            display_name_fa: name_fa.to_string(),
-                            display_name_en: name_en.to_string(),
-                            languages: langs.into_iter().map(|s| s.to_string()).collect(),
-                            size_bytes: item.size,
-                            download_url: url,
-                            is_installed,
-                            is_active,
-                        });
-                    }
-                }
-                Err(e) => errors.push(format!("Invalid GitHub models API response: {e}")),
-            },
-            Err(e) => errors.push(format!("Failed to fetch GitHub models list: {e}")),
-        }
+        let items: Vec<GitHubContentItem> = resp
+            .into_json()
+            .map_err(|e| format!("Invalid GitHub models API response: {e}"))?;
 
-        match discover_shenava_remote_info(&agent, &installed, &active_name) {
-            Ok(shenava) => {
-                if !models
-                    .iter()
-                    .any(|m| m.target_filename == shenava.target_filename)
-                {
-                    models.push(shenava);
-                }
+        let mut models = Vec::new();
+        for item in items {
+            if item.item_type != "file" {
+                continue;
             }
-            Err(e) => {
-                log::warn!("Hugging Face Shenava discovery warning: {e}");
-                errors.push(e);
+            if !(item.name.ends_with(".tzf.gz") || item.name.ends_with(".tzf")) {
+                continue;
             }
-        }
+            let Some(url) = item.download_url else {
+                continue;
+            };
+            let target_filename = item
+                .name
+                .strip_suffix(".gz")
+                .unwrap_or(&item.name)
+                .to_string();
+            let (name_fa, name_en, langs) = describe_model(&target_filename);
+            let is_installed = installed.iter().any(|m| m.filename == target_filename);
+            let is_active = target_filename == active_name;
 
-        if models.is_empty() && !errors.is_empty() {
-            return Err(errors.join(" | "));
+            models.push(RemoteModelInfo {
+                filename: item.name,
+                target_filename,
+                display_name_fa: name_fa.to_string(),
+                display_name_en: name_en.to_string(),
+                languages: langs.into_iter().map(|s| s.to_string()).collect(),
+                size_bytes: item.size,
+                download_url: url,
+                is_installed,
+                is_active,
+            });
         }
 
         models.sort_by(|a, b| {
@@ -336,10 +239,10 @@ pub async fn download_and_install_model(
     tauri::async_runtime::spawn_blocking(move || {
         let agent = build_https_agent(10, 180)?;
 
-        // Only download companion Silero VAD if silero_vad.onnx is not already installed.
+        // Only download companion Silero VAD from the GitHub repo if silero_vad.onnx is not already installed.
         if !manager.has_vad_model() {
             let vad_resp = agent
-                .get(HF_SHENAVA_VAD_URL)
+                .get(GITHUB_VAD_RAW_URL)
                 .set("User-Agent", "VoxaLocal-ModelDownloader")
                 .call()
                 .map_err(|e| format!("Failed to download companion Silero VAD: {e}"))?;

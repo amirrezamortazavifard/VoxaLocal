@@ -108,7 +108,7 @@ flowchart TD
 
 ### Multi-Model Native TinyASR Support
 - **Default (`en-fa.tzf`)**: Bundled Persian & English Zipformer2 model.
-- **Shenava Rizeh v1.6 (`shenava-rizeh-v1.6.tzf`)**: Downloadable directly from [Hugging Face (`Reza2kn/Shenava-Rizeh-v1.6`)](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6) via the **Model Manager** hub. Coexists with `en-fa.tzf`, shares `silero_vad.onnx`, and runs 100% offline through the native Rust TinyASR engine.
+- **Shenava Rizeh v1.6 (`shenava-rizeh-v1.6.tzf`)**: Hosted in `models/shenava-rizeh-v1.6.tzf` in the project GitHub repository (originating from [Reza2kn/Shenava-Rizeh-v1.6](https://huggingface.co/Reza2kn/Shenava-Rizeh-v1.6)) and downloadable directly via the **Model Manager** hub. Coexists with `en-fa.tzf`, shares `silero_vad.onnx`, and runs 100% offline through the native Rust TinyASR engine.
 
 ### Optional Online Mode (Google Gemini API)
 VoxaLocal is **offline-first**: in **Offline** mode, zero network calls are made and no API key is required. When you explicitly provide a Google AI Studio API key (`x-goog-api-key`) and switch to **Online** mode, VoxaLocal supports:
